@@ -19,7 +19,7 @@
    WI-FI: 0 = desligado (estufa funciona sozinha, como na 2a un.)
           1 = liga o Wi-Fi e as funcoes de IoT
    ------------------------------------------------------------ */
-#define USA_WIFI 0
+#define USA_WIFI 1
 
 #define INTERVALO_ENVIO 10000      // envia os dados a cada 10 s
 
@@ -29,6 +29,8 @@
 #include <ESP32Servo.h>
 #if USA_WIFI
   #include <WiFi.h>
+  #include <HTTPClient.h>
+  #include <WiFiClientSecure.h>
   #include "secrets.h"  // credenciais locais; copie de secrets.example.h
 #endif
 
@@ -524,7 +526,7 @@ void atualizarLcd() {
 
 /* ============================================================
    ============  PARTE DE IoT - 3a UNIDADE  ===================
-   Troque USA_WIFI para 1 e preencha as funcoes abaixo.
+   Integracao com o Supabase (credenciais em secrets.h).
    A automacao acima continua funcionando sem o Wi-Fi.
    ============================================================ */
 #if USA_WIFI
@@ -591,21 +593,68 @@ String montarJson() {
   return json;
 }
 
-/* PREENCHER: envia montarJson() para onde o app vai ler
-   (servidor HTTP proprio, Firebase, MQTT, ThingSpeak...) */
+/* Envia montarJson() para a tabela "leituras" do Supabase */
 void enviarDados() {
   if (WiFi.status() != WL_CONNECTED) return;
+  String json = montarJson();
   Serial.print("[ENVIO] ");
-  Serial.println(montarJson());
-  // Ex.: HTTPClient http; http.begin(URL); http.POST(montarJson());
+  Serial.println(json);
+
+  WiFiClientSecure client;
+  client.setInsecure();  // HTTPS sem validar certificado
+  HTTPClient http;
+  http.begin(client, String(SUPABASE_URL) + "/rest/v1/leituras");
+  http.addHeader("apikey", SUPABASE_KEY);
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("Prefer", "return=minimal");
+
+  int code = http.POST(json);
+  if (code != 201) {
+    Serial.print("[ENVIO] erro HTTP ");
+    Serial.println(code);
+    Serial.println(http.getString());
+  }
+  http.end();
 }
 
-/* PREENCHER: recebe o comando vindo do app e repassa.
-   Os comandos aceitos sao os mesmos do Monitor Serial,
-   por isso basta chamar interpretarComando(). */
+/* Busca o comando pendente mais antigo em "comandos", marca como
+   executado e repassa para interpretarComando() (mesmos do Serial) */
 void processarComandosRemotos() {
-  // Ex.: String cmd = mqttUltimaMensagem();
-  //      if (cmd.length() > 0) interpretarComando(cmd);
+  static unsigned long tempoConsulta = 0;
+  if (WiFi.status() != WL_CONNECTED) return;
+  if (millis() - tempoConsulta < 2000) return;
+  tempoConsulta = millis();
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+
+  http.begin(client, String(SUPABASE_URL) +
+    "/rest/v1/comandos?executado=eq.false&order=id.asc&limit=1&select=id,comando");
+  http.addHeader("apikey", SUPABASE_KEY);
+  int code = http.GET();
+  String body = http.getString();
+  http.end();
+  if (code != 200) return;
+
+  // resposta: [{"id":12,"comando":"BOMBA ON"}]  ou  []
+  int i = body.indexOf("\"id\":");
+  if (i < 0) return;
+  long id = body.substring(i + 5).toInt();
+  int c = body.indexOf("\"comando\":\"") + 11;
+  String cmd = body.substring(c, body.indexOf("\"", c));
+
+  http.begin(client, String(SUPABASE_URL) + "/rest/v1/comandos?id=eq." + String(id));
+  http.addHeader("apikey", SUPABASE_KEY);
+  http.addHeader("Content-Type", "application/json");
+  http.sendRequest("PATCH", "{\"executado\":true}");
+  http.end();
+
+  cmd.trim();
+  cmd.toUpperCase();
+  Serial.print("[APP] ");
+  Serial.println(cmd);
+  interpretarComando(cmd);
 }
 
 #endif
