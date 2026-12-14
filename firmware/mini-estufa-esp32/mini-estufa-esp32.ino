@@ -22,8 +22,10 @@
 #define USA_WIFI 1
 
 #define INTERVALO_ENVIO 10000      // envia os dados a cada 10 s
+#define INTERVALO_CONFIG 15000     // le a tabela config a cada 15 s
 
 #include <Wire.h>
+#include <Preferences.h>           // NVS: ja vem no pacote esp32
 #include <LiquidCrystal_I2C.h>
 #include <DHT.h>
 #include <ESP32Servo.h>
@@ -66,11 +68,20 @@
 #define SOLO_SECO     3200    // ADC do solo seco   ->   0 %
 #define SOLO_UMIDO    1400    // ADC do solo umido  -> 100 %
 
-/* ---------------- LIMIARES DA AUTOMACAO -------------- */
-#define LIMITE_SECO     35    // % abaixo disso: solo seco
-#define LIMITE_UMIDO    60    // % acima disso: solo umido
-#define TEMP_ALTA     28.0    // C acima disso: ventila
-#define TEMP_NORMAL   26.0    // C abaixo disso: fecha
+/* ---------------- LIMIARES DA AUTOMACAO --------------
+   Os limites vem da tabela "config" (app) e ficam salvos
+   na NVS. Os padroes so valem ate a primeira leitura.    */
+#define PADRAO_SOLO_MIN     35    // % abaixo disso: liga a bomba
+#define PADRAO_TEMP_MAX   28.0    // C acima disso: ventila
+#define PADRAO_PERFIL  "Personalizado"
+#define HISTERESE_SOLO      25    // desliga a bomba com solo >= min + 25 %
+#define HISTERESE_TEMP     2.0    // fecha com temperatura <= max - 2 C
+
+// faixas aceitas (iguais aos checks do supabase/schema.sql)
+#define SOLO_MIN_ACEITO     10
+#define SOLO_MAX_ACEITO     70
+#define TEMP_MIN_ACEITO   15.0
+#define TEMP_MAX_ACEITO   40.0
 
 /* ------------- SEGURANCA DA BOMBA (SEC ON) ----------- */
 #define TEMPO_MAX_BOMBA  15000   // 15 s ligada no maximo
@@ -88,6 +99,7 @@
 LiquidCrystal_I2C lcd(0x27, 16, 2);
 DHT dht(PIN_DHT, TIPO_DHT);
 Servo s;
+Preferences prefs;
 
 /* ------------------- VARIAVEIS ----------------------- */
 float temperatura = 0.0;      // C
@@ -102,6 +114,11 @@ boolean segurancaOn  = true;  // comandos SEC ON / SEC OFF
 boolean bombaLigada  = false;
 boolean ventilando   = false;
 boolean sensorTempOk = true;
+
+int     limiteSoloMin    = PADRAO_SOLO_MIN;   // %
+float   limiteTempMax    = PADRAO_TEMP_MAX;   // C
+String  perfil           = PADRAO_PERFIL;
+boolean recarregarConfig = true;  // le a config assim que tiver Wi-Fi
 
 unsigned long tempoLigouBomba    = 0;
 unsigned long tempoDesligouBomba = 0;
@@ -144,6 +161,7 @@ void setup() {
   lcd.print("Inteligente");
 
   mostrarAjuda();
+  carregarLimites();          // ultimos limites salvos, mesmo sem Wi-Fi
 
 #if USA_WIFI
   conectarWifi();
@@ -179,6 +197,7 @@ void loop() {
 #if USA_WIFI
   manterWifi();
   processarComandosRemotos();
+  lerConfig();
   if (millis() - tempoEnvio >= INTERVALO_ENVIO) {
     tempoEnvio = millis();
     enviarDados();
@@ -224,25 +243,25 @@ void controlarIrrigacao() {
 
   if (segurancaOn) {
 
-    if (!bombaLigada && umidadeSolo < LIMITE_SECO) {
+    if (!bombaLigada && umidadeSolo < limiteSoloMin) {
       if (tempoDesligouBomba == 0 ||
           millis() - tempoDesligouBomba >= TEMPO_DESCANSO) {
         Serial.println("[AUTO] Solo seco -> bomba ligada");
         ligarBomba();
       }
     }
-    else if (bombaLigada && umidadeSolo >= LIMITE_UMIDO) {
+    else if (bombaLigada && umidadeSolo >= limiteSoloMin + HISTERESE_SOLO) {
       Serial.println("[AUTO] Solo umido -> bomba desligada");
       desligarBomba();
     }
 
   } else {
 
-    if (!bombaLigada && umidadeSolo < LIMITE_SECO) {
+    if (!bombaLigada && umidadeSolo < limiteSoloMin) {
       Serial.println("[AUTO/SEC OFF] Solo seco -> bomba ligada");
       ligarBomba();                  // religa na hora, sem descanso
     }
-    else if (bombaLigada && umidadeSolo >= LIMITE_SECO) {
+    else if (bombaLigada && umidadeSolo >= limiteSoloMin) {
       Serial.println("[AUTO/SEC OFF] Solo umido -> bomba desligada");
       desligarBomba();               // para assim que ficar umido
     }
@@ -262,11 +281,11 @@ void protecaoBomba() {
                  TEMPERATURA / VENTILACAO
    ============================================================ */
 void controlarVentilacao() {
-  if (!ventilando && temperatura >= TEMP_ALTA) {
+  if (!ventilando && temperatura >= limiteTempMax) {
     Serial.println("[AUTO] Temperatura alta -> cooler ON + janela aberta");
     ligarVentilacao();
   }
-  else if (ventilando && temperatura <= TEMP_NORMAL) {
+  else if (ventilando && temperatura <= limiteTempMax - HISTERESE_TEMP) {
     Serial.println("[AUTO] Temperatura normal -> cooler OFF + janela fechada");
     desligarVentilacao();
   }
@@ -304,6 +323,65 @@ void desligarVentilacao() {
 }
 
 /* ============================================================
+         LIMITES DA AUTOMACAO - salvos na NVS (Preferences)
+   ------------------------------------------------------------
+   A NVS e uma area da flash que nao apaga ao reiniciar: a
+   estufa volta com os ultimos limites mesmo sem internet.
+   ============================================================ */
+boolean limitesValidos(int soloMin, float tempMax) {
+  return soloMin >= SOLO_MIN_ACEITO && soloMin <= SOLO_MAX_ACEITO &&
+         tempMax >= TEMP_MIN_ACEITO && tempMax <= TEMP_MAX_ACEITO;
+}
+
+void carregarLimites() {
+  prefs.begin("estufa", false);
+  int   soloMin = prefs.getInt("soloMin", PADRAO_SOLO_MIN);
+  float tempMax = prefs.getFloat("tempMax", PADRAO_TEMP_MAX);
+  String p      = prefs.getString("perfil", PADRAO_PERFIL);
+  prefs.end();
+
+  if (limitesValidos(soloMin, tempMax)) {
+    limiteSoloMin = soloMin;
+    limiteTempMax = tempMax;
+    perfil = p;
+  }
+  Serial.print("[CONFIG] Limites carregados: solo ");
+  Serial.print(limiteSoloMin);
+  Serial.print(" %, temperatura ");
+  Serial.print(limiteTempMax, 1);
+  Serial.print(" C, perfil ");
+  Serial.println(perfil);
+}
+
+/* Troca os limites em uso e grava na NVS so quando mudam
+   (a flash tem numero limitado de gravacoes) */
+void aplicarLimites(int soloMin, float tempMax, String novoPerfil) {
+  if (!limitesValidos(soloMin, tempMax)) {
+    Serial.println("[CONFIG] Limites fora da faixa aceita - ignorados");
+    return;
+  }
+  if (soloMin == limiteSoloMin && tempMax == limiteTempMax &&
+      novoPerfil == perfil) return;
+
+  limiteSoloMin = soloMin;
+  limiteTempMax = tempMax;
+  perfil = novoPerfil;
+
+  prefs.begin("estufa", false);
+  prefs.putInt("soloMin", soloMin);
+  prefs.putFloat("tempMax", tempMax);
+  prefs.putString("perfil", novoPerfil);
+  prefs.end();
+
+  Serial.print("[CONFIG] Novos limites: solo ");
+  Serial.print(limiteSoloMin);
+  Serial.print(" %, temperatura ");
+  Serial.print(limiteTempMax, 1);
+  Serial.print(" C, perfil ");
+  Serial.println(perfil);
+}
+
+/* ============================================================
                     MONITOR SERIAL
    ============================================================ */
 void processarSerial() {
@@ -331,6 +409,7 @@ void interpretarComando(String cmd) {
   }
   else if (cmd == "AUTO") {
     modoAuto = true;
+    recarregarConfig = true;         // o app salva a config e manda AUTO
     Serial.println(">> Modo AUTOMATICO ativado");
   }
   else if (cmd == "MANUAL") {
@@ -395,6 +474,21 @@ void imprimirStatus() {
   Serial.print("Seguranca bomba : ");
   if (segurancaOn) Serial.println("SEC ON (com tempo limite)");
   else             Serial.println("SEC OFF (ate o solo umedecer)");
+
+  Serial.print("Perfil          : ");
+  Serial.println(perfil);
+
+  Serial.print("Limite do solo  : liga < ");
+  Serial.print(limiteSoloMin);
+  Serial.print(" %, desliga >= ");
+  Serial.print(limiteSoloMin + HISTERESE_SOLO);
+  Serial.println(" %");
+
+  Serial.print("Limite de temp. : ventila >= ");
+  Serial.print(limiteTempMax, 1);
+  Serial.print(" C, fecha <= ");
+  Serial.print(limiteTempMax - HISTERESE_TEMP, 1);
+  Serial.println(" C");
 
   Serial.print("Temperatura     : ");
   if (sensorTempOk) {
@@ -497,7 +591,7 @@ void atualizarLcd() {
     lcd.setCursor(0, 1);
     lcd.print(umidadeSolo);
     lcd.print(" %  ");
-    if (umidadeSolo < LIMITE_SECO) lcd.print("SECO");
+    if (umidadeSolo < limiteSoloMin) lcd.print("SECO");
     else                           lcd.print("OK");
   }
   else if (tela == 3) {                   // luminosidade
@@ -655,6 +749,55 @@ void processarComandosRemotos() {
   Serial.print("[APP] ");
   Serial.println(cmd);
   interpretarComando(cmd);
+}
+
+/* Valor de uma chave num JSON simples: {"a":35,"b":"texto"} */
+String valorJson(String json, String chave) {
+  int i = json.indexOf("\"" + chave + "\":");
+  if (i < 0) return "";
+  i = i + chave.length() + 3;
+  if (json.charAt(i) == '"') {
+    i = i + 1;
+    return json.substring(i, json.indexOf("\"", i));
+  }
+  int fim = i;
+  while (fim < (int)json.length() && json.charAt(fim) != ',' &&
+         json.charAt(fim) != '}') {
+    fim = fim + 1;
+  }
+  return json.substring(i, fim);
+}
+
+/* Le a linha unica da tabela "config" a cada INTERVALO_CONFIG,
+   ou na hora quando chega o comando AUTO */
+void lerConfig() {
+  static unsigned long tempoConfig = 0;
+  if (WiFi.status() != WL_CONNECTED) return;
+  if (!recarregarConfig && millis() - tempoConfig < INTERVALO_CONFIG) return;
+  recarregarConfig = false;
+  tempoConfig = millis();
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+
+  http.begin(client, String(SUPABASE_URL) +
+    "/rest/v1/config?id=eq.1&select=limiteUmidadeSoloMin,limiteTemperaturaMax,perfil");
+  http.addHeader("apikey", SUPABASE_KEY);
+  int code = http.GET();
+  String body = http.getString();
+  http.end();
+  if (code != 200) {
+    Serial.print("[CONFIG] erro HTTP ");
+    Serial.println(code);
+    return;
+  }
+
+  // resposta: [{"limiteUmidadeSoloMin":35,"limiteTemperaturaMax":28,"perfil":"Mudas"}]
+  String solo = valorJson(body, "limiteUmidadeSoloMin");
+  String temp = valorJson(body, "limiteTemperaturaMax");
+  if (solo == "" || temp == "") return;   // tabela vazia: segue com os atuais
+  aplicarLimites(solo.toInt(), temp.toFloat(), valorJson(body, "perfil"));
 }
 
 #endif
