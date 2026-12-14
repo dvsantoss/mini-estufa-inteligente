@@ -23,6 +23,7 @@
 
 #define INTERVALO_ENVIO 10000      // envia os dados a cada 10 s
 #define INTERVALO_CONFIG 15000     // le a tabela config a cada 15 s
+#define INTERVALO_ENVIO_ECO 30000  // envia os dados a cada 30 s em ECO
 
 #include <Wire.h>
 #include <Preferences.h>           // NVS: ja vem no pacote esp32
@@ -82,10 +83,12 @@
 #define SOLO_MAX_ACEITO     70
 #define TEMP_MIN_ACEITO   15.0
 #define TEMP_MAX_ACEITO   40.0
+#define LIMITE_CRITICO  20    // % abaixo disso: irrigacao mantida em ECO
 
 /* ------------- SEGURANCA DA BOMBA (SEC ON) ----------- */
 #define TEMPO_MAX_BOMBA  15000   // 15 s ligada no maximo
 #define TEMPO_DESCANSO   60000   // 60 s antes de religar
+#define TEMPO_IRRIGACAO_RAPIDA 3000  // pulso de 3 s
 
 /* ------------------- TEMPORIZACAO -------------------- */
 #define INTERVALO_SENSORES 2000
@@ -94,6 +97,7 @@
 /* --------------- POSICOES DA JANELA ------------------ */
 #define JANELA_FECHADA   0
 #define JANELA_ABERTA   90
+#define JANELA_MAXIMA  180
 
 /* -------------------- OBJETOS ------------------------ */
 LiquidCrystal_I2C lcd(0x27, 16, 2);
@@ -114,6 +118,11 @@ boolean segurancaOn  = true;  // comandos SEC ON / SEC OFF
 boolean bombaLigada  = false;
 boolean ventilando   = false;
 boolean sensorTempOk = true;
+boolean irrigacaoRapida = false;
+boolean descansoPulsoRapido = false;
+boolean ventilacaoMaxima = false;
+boolean modoEconomico = false;
+int anguloJanela = JANELA_FECHADA;
 
 int     limiteSoloMin    = PADRAO_SOLO_MIN;   // %
 float   limiteTempMax    = PADRAO_TEMP_MAX;   // C
@@ -148,7 +157,7 @@ void setup() {
   // servo no ESP32 precisa da frequencia e dos limites de pulso
   s.setPeriodHertz(50);
   s.attach(SERVO, 500, 2400);
-  s.write(JANELA_FECHADA);
+  s.write(anguloJanela);
 
   dht.begin();
 
@@ -187,6 +196,9 @@ void loop() {
     controlarVentilacao();           // decide cooler + janela
   }
 
+  if (modoEconomico && bombaLigada && umidadeSolo >= LIMITE_CRITICO) {
+    desligarBomba();
+  }
   protecaoBomba();                   // vale nos dois modos
 
   if (millis() - tempoLcd >= INTERVALO_LCD) {
@@ -198,7 +210,8 @@ void loop() {
   manterWifi();
   processarComandosRemotos();
   lerConfig();
-  if (millis() - tempoEnvio >= INTERVALO_ENVIO) {
+  if (millis() - tempoEnvio >=
+      (modoEconomico ? INTERVALO_ENVIO_ECO : INTERVALO_ENVIO)) {
     tempoEnvio = millis();
     enviarDados();
   }
@@ -240,10 +253,14 @@ void lerSensores() {
              maximo; assim que secar, religa na hora.
    ============================================================ */
 void controlarIrrigacao() {
+  if (emDescansoPulsoRapido()) return;
+  if (modoEconomico && umidadeSolo >= LIMITE_CRITICO) return;
+  if (irrigacaoRapida) return;
+  int limiteAtivacao = modoEconomico ? LIMITE_CRITICO : limiteSoloMin;
 
   if (segurancaOn) {
 
-    if (!bombaLigada && umidadeSolo < limiteSoloMin) {
+    if (!bombaLigada && umidadeSolo < limiteAtivacao) {
       if (tempoDesligouBomba == 0 ||
           millis() - tempoDesligouBomba >= TEMPO_DESCANSO) {
         Serial.println("[AUTO] Solo seco -> bomba ligada");
@@ -257,19 +274,24 @@ void controlarIrrigacao() {
 
   } else {
 
-    if (!bombaLigada && umidadeSolo < limiteSoloMin) {
+    if (!bombaLigada && umidadeSolo < limiteAtivacao) {
       Serial.println("[AUTO/SEC OFF] Solo seco -> bomba ligada");
       ligarBomba();                  // religa na hora, sem descanso
     }
-    else if (bombaLigada && umidadeSolo >= limiteSoloMin) {
+    else if (bombaLigada && umidadeSolo >= limiteAtivacao) {
       Serial.println("[AUTO/SEC OFF] Solo umido -> bomba desligada");
       desligarBomba();               // para assim que ficar umido
     }
   }
 }
 
-/* Tempo maximo da bomba - so vale com SEC ON */
+/* Pulso rapido sempre termina; limite geral depende de SEC ON */
 void protecaoBomba() {
+  if (irrigacaoRapida && bombaLigada &&
+      millis() - tempoLigouBomba >= TEMPO_IRRIGACAO_RAPIDA) {
+    Serial.println("[IRRIGAR] Pulso concluido -> bomba desligada");
+    desligarBomba();
+  }
   if (segurancaOn && bombaLigada &&
       millis() - tempoLigouBomba >= TEMPO_MAX_BOMBA) {
     Serial.println("[SEGURANCA] Tempo maximo atingido -> bomba desligada");
@@ -281,6 +303,7 @@ void protecaoBomba() {
                  TEMPERATURA / VENTILACAO
    ============================================================ */
 void controlarVentilacao() {
+  if (modoEconomico || ventilacaoMaxima) return;
   if (!ventilando && temperatura >= limiteTempMax) {
     Serial.println("[AUTO] Temperatura alta -> cooler ON + janela aberta");
     ligarVentilacao();
@@ -305,21 +328,38 @@ void desligarBomba() {
   if (!bombaLigada) return;
   digitalWrite(BOMBA, RELE_OFF);
   bombaLigada = false;
+  if (irrigacaoRapida) descansoPulsoRapido = true;
+  irrigacaoRapida = false;
   tempoDesligouBomba = millis();
 }
 
+bool emDescansoPulsoRapido() {
+  if (!descansoPulsoRapido) return false;
+  if (millis() - tempoDesligouBomba >= TEMPO_DESCANSO) {
+    descansoPulsoRapido = false;
+    return false;
+  }
+  return true;
+}
+
+void posicionarJanela(int angulo) {
+  if (anguloJanela == angulo) return;
+  s.write(angulo);
+  anguloJanela = angulo;
+}
+
 void ligarVentilacao() {
-  if (ventilando) return;
-  digitalWrite(VENTOINHA, RELE_ON);
-  s.write(JANELA_ABERTA);
+  if (!ventilando) digitalWrite(VENTOINHA, RELE_ON);
+  posicionarJanela(JANELA_ABERTA);
   ventilando = true;
+  ventilacaoMaxima = false;
 }
 
 void desligarVentilacao() {
-  if (!ventilando) return;
-  digitalWrite(VENTOINHA, RELE_OFF);
-  s.write(JANELA_FECHADA);
+  if (ventilando) digitalWrite(VENTOINHA, RELE_OFF);
+  posicionarJanela(JANELA_FECHADA);
   ventilando = false;
+  ventilacaoMaxima = false;
 }
 
 /* ============================================================
@@ -410,6 +450,9 @@ void interpretarComando(String cmd) {
   else if (cmd == "AUTO") {
     modoAuto = true;
     recarregarConfig = true;         // o app salva a config e manda AUTO
+    ventilacaoMaxima = false;
+    if (ventilando) posicionarJanela(JANELA_ABERTA);
+    else posicionarJanela(JANELA_FECHADA);
     Serial.println(">> Modo AUTOMATICO ativado");
   }
   else if (cmd == "MANUAL") {
@@ -428,16 +471,51 @@ void interpretarComando(String cmd) {
   }
   else if (cmd == "BOMBA ON") {
     if (modoAuto) { avisoModo(); return; }
+    if (emDescansoPulsoRapido()) {
+      Serial.println("!! Ignorado: bomba em descanso apos IRRIGAR.");
+      return;
+    }
+    if (modoEconomico && umidadeSolo >= LIMITE_CRITICO) {
+      Serial.println("!! Ignorado: irrigacao nao critica suspensa em ECO.");
+      return;
+    }
+    if (irrigacaoRapida) {
+      Serial.println("!! Aguarde o fim da irrigacao rapida.");
+      return;
+    }
     ligarBomba();
     Serial.println(">> Bomba LIGADA (manual)");
   }
   else if (cmd == "BOMBA OFF") {
-    if (modoAuto) { avisoModo(); return; }
+    if (modoAuto && !irrigacaoRapida) { avisoModo(); return; }
     desligarBomba();
-    Serial.println(">> Bomba DESLIGADA (manual)");
+    Serial.println(">> Bomba DESLIGADA");
+  }
+  else if (cmd == "IRRIGAR") {
+    if (modoEconomico && umidadeSolo >= LIMITE_CRITICO) {
+      Serial.println("!! Ignorado: irrigacao nao critica suspensa em ECO.");
+      return;
+    }
+    if (bombaLigada) {
+      Serial.println("!! Ignorado: bomba ja esta ligada.");
+      return;
+    }
+    if (emDescansoPulsoRapido() ||
+        (tempoDesligouBomba != 0 &&
+         millis() - tempoDesligouBomba < TEMPO_DESCANSO)) {
+      Serial.println("!! Ignorado: bomba em descanso.");
+      return;
+    }
+    ligarBomba();
+    irrigacaoRapida = true;
+    Serial.println(">> Irrigacao rapida iniciada (3 s)");
   }
   else if (cmd == "VENT ON") {
     if (modoAuto) { avisoModo(); return; }
+    if (modoEconomico) {
+      Serial.println("!! Ignorado: desative ECO para abrir a janela.");
+      return;
+    }
     ligarVentilacao();
     Serial.println(">> Cooler LIGADO e janela ABERTA (manual)");
   }
@@ -445,6 +523,58 @@ void interpretarComando(String cmd) {
     if (modoAuto) { avisoModo(); return; }
     desligarVentilacao();
     Serial.println(">> Cooler DESLIGADO e janela FECHADA (manual)");
+  }
+  else if (cmd.startsWith("JANELA ")) {
+    if (modoAuto) { avisoModo(); return; }
+    if (modoEconomico) {
+      Serial.println("!! Ignorado: desative ECO para abrir a janela.");
+      return;
+    }
+    String valor = cmd.substring(7);
+    if (valor.length() == 0 || valor.length() > 3) {
+      Serial.println("!! Use JANELA com angulo de 0 a 180.");
+      return;
+    }
+    for (unsigned int i = 0; i < valor.length(); i++) {
+      if (valor[i] < '0' || valor[i] > '9') {
+        Serial.println("!! Use JANELA com angulo de 0 a 180.");
+        return;
+      }
+    }
+    int angulo = valor.toInt();
+    if (angulo > JANELA_MAXIMA) {
+      Serial.println("!! Use JANELA com angulo de 0 a 180.");
+      return;
+    }
+    ventilacaoMaxima = false;
+    posicionarJanela(angulo);
+    Serial.print(">> Janela em ");
+    Serial.print(anguloJanela);
+    Serial.println(" graus");
+  }
+  else if (cmd == "VENTMAX ON") {
+    if (modoEconomico) {
+      Serial.println("!! Ignorado: desative ECO para ventilacao maxima.");
+      return;
+    }
+    ligarVentilacao();
+    posicionarJanela(JANELA_MAXIMA);
+    ventilacaoMaxima = true;
+    Serial.println(">> Ventilacao maxima LIGADA");
+  }
+  else if (cmd == "VENTMAX OFF") {
+    desligarVentilacao();
+    Serial.println(">> Ventilacao maxima DESLIGADA");
+  }
+  else if (cmd == "ECO ON") {
+    modoEconomico = true;
+    desligarVentilacao();
+    if (bombaLigada && umidadeSolo >= LIMITE_CRITICO) desligarBomba();
+    Serial.println(">> Modo economico LIGADO");
+  }
+  else if (cmd == "ECO OFF") {
+    modoEconomico = false;
+    Serial.println(">> Modo economico DESLIGADO");
   }
   else if (cmd == "AJUDA" || cmd == "HELP" || cmd == "?") {
     mostrarAjuda();
@@ -527,8 +657,15 @@ void imprimirStatus() {
   else            Serial.println("DESLIGADO");
 
   Serial.print("Janela          : ");
-  if (ventilando) Serial.println("ABERTA");
-  else            Serial.println("FECHADA");
+  Serial.print(anguloJanela);
+  Serial.println(" graus");
+
+  Serial.print("Irrigacao rapida: ");
+  Serial.println(irrigacaoRapida ? "LIGADA" : "DESLIGADA");
+  Serial.print("Ventilacao max.: ");
+  Serial.println(ventilacaoMaxima ? "LIGADA" : "DESLIGADA");
+  Serial.print("Modo economico  : ");
+  Serial.println(modoEconomico ? "LIGADO" : "DESLIGADO");
 
 #if USA_WIFI
   Serial.print("Wi-Fi           : ");
@@ -551,6 +688,11 @@ void mostrarAjuda() {
   Serial.println("BOMBA OFF  - desliga a bomba");
   Serial.println("VENT ON    - liga o cooler e abre a janela");
   Serial.println("VENT OFF   - desliga o cooler e fecha a janela");
+  Serial.println("JANELA N   - angulo de 0 a 180 (manual)");
+  Serial.println("IRRIGAR    - pulso seguro de bomba por 3 s");
+  Serial.println("VENTMAX ON - cooler e janela a 180 graus");
+  Serial.println("VENTMAX OFF - desliga cooler e fecha janela");
+  Serial.println("ECO ON/OFF - economiza envios e irrigacao");
   Serial.println("AUTO       - modo automatico");
   Serial.println("MANUAL     - modo manual");
   Serial.println("SEC ON     - bomba com tempo limite e descanso");
@@ -680,7 +822,11 @@ String montarJson() {
   json += "\"luminosidade\":" + String(luminosidade) + ",";
   json += "\"bomba\":" + String(bombaLigada ? "true" : "false") + ",";
   json += "\"cooler\":" + String(ventilando ? "true" : "false") + ",";
-  json += "\"janela\":" + String(ventilando ? "\"aberta\"" : "\"fechada\"") + ",";
+  json += "\"janela\":" + String(anguloJanela > 0 ? "\"aberta\"" : "\"fechada\"") + ",";
+  json += "\"anguloJanela\":" + String(anguloJanela) + ",";
+  json += "\"irrigacaoRapida\":" + String(irrigacaoRapida ? "true" : "false") + ",";
+  json += "\"ventilacaoMaxima\":" + String(ventilacaoMaxima ? "true" : "false") + ",";
+  json += "\"modoEconomico\":" + String(modoEconomico ? "true" : "false") + ",";
   json += "\"modo\":" + String(modoAuto ? "\"AUTO\"" : "\"MANUAL\"") + ",";
   json += "\"seguranca\":" + String(segurancaOn ? "true" : "false");
   json += "}";

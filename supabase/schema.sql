@@ -15,6 +15,11 @@ create table if not exists leituras (
   seguranca boolean
 );
 
+alter table leituras add column if not exists "anguloJanela" int;
+alter table leituras add column if not exists "irrigacaoRapida" boolean;
+alter table leituras add column if not exists "ventilacaoMaxima" boolean;
+alter table leituras add column if not exists "modoEconomico" boolean;
+
 create table if not exists comandos (
   id bigint generated always as identity primary key,
   created_at timestamptz default now(),
