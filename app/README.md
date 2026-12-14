@@ -4,12 +4,11 @@ O app mostra a leitura mais recente enviada pelo ESP32 à tabela `leituras` do S
 
 ## Executar
 
-Use a URL e a chave pública (anon) do projeto Supabase:
+Copie o modelo e preencha com a URL e a chave pública (anon) do projeto Supabase:
 
 ```bash
-flutter run \
-  --dart-define=SUPABASE_URL=https://SEU_PROJETO.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=SUA_CHAVE_ANON
+cp env.example.json env.json
+flutter run --dart-define-from-file=env.json
 ```
 
 ## Organização

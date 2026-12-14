@@ -8,6 +8,26 @@ O schema do banco (tabelas `leituras` e `comandos`, permissões, RLS e Realtime)
 
 Toda mudança no banco (coluna ou tabela nova, policy, etc.) deve ser feita **também** nesse arquivo, no mesmo PR.
 
+## Rodando o app
+
+O app Flutter fica em `app/` e lê as credenciais do Supabase de um `env.json`, que **não vai para o GitHub** (já está no `.gitignore`).
+
+1. Copie o modelo e preencha com os mesmos `SUPABASE_URL` e `SUPABASE_KEY` do ESP32 (**peça ao dvsantos**):
+
+   ```bash
+   cd app
+   cp env.example.json env.json
+   ```
+
+2. Rode o app de dentro da pasta `app/`:
+
+   ```bash
+   flutter pub get
+   flutter run --dart-define-from-file=env.json
+   ```
+
+Sem o `--dart-define-from-file`, o app fica sem URL/chave e não consegue falar com o banco.
+
 ## Configurando o `secrets.h`
 
 O ESP32 precisa de credenciais que **não vão para o GitHub**. Elas ficam em `firmware/mini-estufa-esp32/secrets.h` (já está no `.gitignore`).
