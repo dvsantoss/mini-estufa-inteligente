@@ -8,6 +8,8 @@ O schema do banco (tabelas `leituras`, `comandos` e `config`, permissões, RLS e
 
 Toda mudança no banco (coluna ou tabela nova, policy, etc.) deve ser feita **também** nesse arquivo, no mesmo PR.
 
+Antes de instalar este firmware, execute novamente o schema no SQL Editor para adicionar as colunas de estado da janela, irrigação rápida, ventilação máxima e modo econômico. O script mantém os dados existentes.
+
 ## Limites da automação (tabela `config`)
 
 A tabela `config` tem **uma linha só** (`id = 1`), que o app edita e o ESP32 lê:
@@ -37,7 +39,7 @@ Histerese é usar **um valor para ligar e outro para desligar**. Com um valor s�
 
 - **Solo, 25 pontos:** a água demora a se espalhar até o sensor, e o sensor capacitivo varia alguns pontos entre leituras. Uma margem larga garante que cada acionamento faça uma rega de verdade, em vez de vários pulsos curtos. Com o limite máximo de 70 %, o desligamento fica em 95 %, ainda alcançável (o tempo máximo de 15 s do SEC ON protege se não chegar). Mantém o comportamento que já existia (35 % → 60 %).
 - **Temperatura, 2 °C:** o DHT11 tem resolução de 1 °C e precisão de ±2 °C, então uma margem menor que isso seria engolida pelo ruído do sensor. 2 °C é o suficiente para a ventilação de fato baixar a temperatura antes de fechar a janela. Mantém o que já existia (28 °C → 26 °C).
-- **SEC OFF:** a bomba desliga assim que o solo volta ao limite mínimo, sem margem. Esse modo já funcionava assim e não foi alterado.
+- **SEC OFF:** fora do ECO, a bomba desliga assim que o solo volta ao limite mínimo, sem margem. Em ECO, usa o limite crítico fixo de 20 %.
 
 ## Rodando o app
 
@@ -58,6 +60,25 @@ O app Flutter fica em `app/` e lê as credenciais do Supabase de um `env.json`, 
    ```
 
 Sem o `--dart-define-from-file`, o app fica sem URL/chave e não consegue falar com o banco.
+
+## Comandos do firmware
+
+Envie os comandos pelo Monitor Serial (com terminação de linha) ou pela coluna `comando` da tabela `comandos`. O ESP32 lê a mesma sintaxe nos dois lugares.
+
+| Comando | Efeito |
+| --- | --- |
+| `STATUS` | Mostra sensores e estados dos atuadores. |
+| `AUTO` / `MANUAL` | Alterna entre controle automático e manual. |
+| `SEC ON` / `SEC OFF` | Ativa ou desativa o limite de 15 s e o descanso de 60 s da bomba automática. |
+| `BOMBA ON` / `BOMBA OFF` | Liga ou desliga a bomba em modo manual. `BOMBA OFF` também interrompe `IRRIGAR`. |
+| `VENT ON` / `VENT OFF` | Liga cooler e abre a janela a 90°, ou desliga e fecha, em modo manual. |
+| `JANELA <0-180>` | Posiciona a janela sem alterar o cooler, em modo manual. |
+| `IRRIGAR` | Liga a bomba por até 3 s; respeita o descanso de 60 s e funciona nos dois modos. |
+| `VENTMAX ON` / `VENTMAX OFF` | Liga cooler e abre a janela a 180°, ou desliga e fecha, nos dois modos. Em AUTO, a ventilação normal retoma após `VENTMAX OFF`. |
+| `ECO ON` / `ECO OFF` | Reduz envios de 10 s para 30 s, fecha a janela e suspende irrigação enquanto a umidade do solo for 20% ou mais. |
+| `AJUDA` | Lista os comandos no Monitor Serial. |
+
+Em `ECO ON`, comandos que abririam a janela são recusados. A irrigação continua permitida quando o solo está abaixo de 20%. Cada leitura enviada inclui `anguloJanela`, `irrigacaoRapida`, `ventilacaoMaxima` e `modoEconomico`.
 
 ## Configurando o `secrets.h`
 
