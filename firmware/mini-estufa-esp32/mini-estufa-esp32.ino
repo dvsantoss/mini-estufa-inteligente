@@ -62,12 +62,15 @@
    12 bits: 0 a 4095 (no UNO era 0 a 1023).              */
 #define ADC_MAX     4095
 
-/* --------------- CALIBRACAO DO SOLO ------------------
+/* ------------ CALIBRACAO DOS SENSORES ---------------
    RECALIBRE NO ESP32! Os valores do UNO nao servem.
-   Meca o ADC com o sensor no ar e dentro da agua
-   (o comando STATUS mostra a leitura bruta).            */
+   Use o comando CALIBRAR em cada situacao e copie a
+   media do ADC (passo a passo no README).               */
 #define SOLO_SECO     3200    // ADC do solo seco   ->   0 %
 #define SOLO_UMIDO    1400    // ADC do solo umido  -> 100 %
+#define LDR_ESCURO       0    // ADC do LDR tapado  ->   0 %
+#define LDR_CLARO     4095    // ADC do LDR na luz  -> 100 %
+#define AMOSTRAS_CALIBRACAO 32
 
 /* ---------------- LIMIARES DA AUTOMACAO --------------
    Os limites vem da tabela "config" (app) e ficam salvos
@@ -240,7 +243,7 @@ void lerSensores() {
 
   // luminosidade: ADC -> porcentagem
   leituraLdr = analogRead(LDR);
-  luminosidade = map(leituraLdr, 0, ADC_MAX, 0, 100);
+  luminosidade = map(leituraLdr, LDR_ESCURO, LDR_CLARO, 0, 100);
   luminosidade = constrain(luminosidade, 0, 100);
 }
 
@@ -446,6 +449,9 @@ void interpretarComando(String cmd) {
 
   if (cmd == "STATUS") {
     imprimirStatus();
+  }
+  else if (cmd == "CALIBRAR") {
+    imprimirCalibracao();
   }
   else if (cmd == "AUTO") {
     modoAuto = true;
@@ -680,10 +686,47 @@ void imprimirStatus() {
   Serial.println("======================================");
 }
 
+// Uma leitura isolada oscila; min/media/max mostram o ruido do ADC
+void imprimirLeituraBruta(const char* nome, int pino) {
+  long soma = 0;
+  int minimo = ADC_MAX;
+  int maximo = 0;
+  for (int i = 0; i < AMOSTRAS_CALIBRACAO; i++) {
+    int leitura = analogRead(pino);
+    soma += leitura;
+    minimo = min(minimo, leitura);
+    maximo = max(maximo, leitura);
+    delay(20);
+  }
+  Serial.print(nome);
+  Serial.print(": min ");
+  Serial.print(minimo);
+  Serial.print(" | media ");
+  Serial.print(soma / AMOSTRAS_CALIBRACAO);
+  Serial.print(" | max ");
+  Serial.println(maximo);
+}
+
+void imprimirCalibracao() {
+  Serial.println("======== CALIBRACAO (ADC 0-4095) ========");
+  imprimirLeituraBruta("Solo", SOLO);
+  imprimirLeituraBruta("LDR ", LDR);
+  Serial.print("Atual: SOLO_SECO ");
+  Serial.print(SOLO_SECO);
+  Serial.print(", SOLO_UMIDO ");
+  Serial.print(SOLO_UMIDO);
+  Serial.print(", LDR_ESCURO ");
+  Serial.print(LDR_ESCURO);
+  Serial.print(", LDR_CLARO ");
+  Serial.println(LDR_CLARO);
+  Serial.println("=========================================");
+}
+
 void mostrarAjuda() {
   Serial.println();
   Serial.println("===== MINIESTUFA INTELIGENTE (ESP32) =====");
   Serial.println("STATUS     - leituras dos sensores");
+  Serial.println("CALIBRAR   - leituras brutas do solo e do LDR");
   Serial.println("BOMBA ON   - liga a bomba");
   Serial.println("BOMBA OFF  - desliga a bomba");
   Serial.println("VENT ON    - liga o cooler e abre a janela");
