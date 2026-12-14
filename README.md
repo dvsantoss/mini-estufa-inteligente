@@ -2,6 +2,12 @@
 
 Miniestufa com ESP32 e app Flutter, integrados via Supabase para monitoramento e controle em tempo real.
 
+## Criando o banco no Supabase
+
+O schema do banco (tabelas `leituras` e `comandos`, permissões, RLS e Realtime) está em [`supabase/schema.sql`](supabase/schema.sql). Para recriar o banco num projeto novo, abra o **SQL Editor** do Supabase, cole o conteúdo do arquivo e clique em **Run**. O script pode ser rodado de novo sem problemas: ele não duplica nada.
+
+Toda mudança no banco (coluna ou tabela nova, policy, etc.) deve ser feita **também** nesse arquivo, no mesmo PR.
+
 ## Configurando o `secrets.h`
 
 O ESP32 precisa de credenciais que **não vão para o GitHub**. Elas ficam em `firmware/mini-estufa-esp32/secrets.h` (já está no `.gitignore`).
