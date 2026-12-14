@@ -85,7 +85,7 @@ class _GreenhouseViewState extends State<GreenhouseView> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(22, 8, 22, 24),
         children: [
-          _Header(),
+          _Header(offline: viewModel.isOffline),
           const SizedBox(height: 16),
           _SensorTabBar(selected: _tab, onSelected: (t) => setState(() => _tab = t)),
           const SizedBox(height: 14),
@@ -118,15 +118,26 @@ class _GreenhouseViewState extends State<GreenhouseView> {
     }
 
     final alert = reading.alertMessage;
+    final offline = viewModel.isOffline;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (offline) ...[
+          _OfflineCard(
+            ageLabel: formatReadingAge(reading.createdAt, DateTime.now()),
+          ),
+          const SizedBox(height: 14),
+        ],
         if (alert != null) ...[
           _AlertCard(message: alert),
           const SizedBox(height: 14),
         ],
-        _SensorPanel(tab: _tab, reading: reading),
+        // Último valor conhecido fica esmaecido enquanto estiver sem sinal.
+        Opacity(
+          opacity: offline ? 0.5 : 1,
+          child: _SensorPanel(tab: _tab, reading: reading),
+        ),
         if (_tab.comingSoon.isNotEmpty) ...[
           const SizedBox(height: 14),
           _ComingSoonBlock(pills: _tab.comingSoon),
@@ -137,7 +148,9 @@ class _GreenhouseViewState extends State<GreenhouseView> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header();
+  const _Header({required this.offline});
+
+  final bool offline;
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +171,7 @@ class _Header extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              const _OnlineBadge(),
+              _OnlineBadge(offline: offline),
             ],
           ),
         ),
@@ -187,25 +200,28 @@ class _Illustration extends StatelessWidget {
 }
 
 class _OnlineBadge extends StatelessWidget {
-  const _OnlineBadge();
+  const _OnlineBadge({required this.offline});
+
+  final bool offline;
 
   @override
   Widget build(BuildContext context) {
+    final color = offline ? AppColors.pink : AppColors.green;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.green,
+        color: color,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: AppColors.ink, width: 1.5),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.circle, size: 8, color: AppColors.card),
-          SizedBox(width: 6),
+          const SizedBox(width: 6),
           Text(
-            'ESP32 ONLINE',
-            style: TextStyle(
+            offline ? 'SEM SINAL' : 'ESP32 ONLINE',
+            style: const TextStyle(
               color: AppColors.card,
               fontSize: 11,
               fontWeight: FontWeight.w800,
@@ -499,6 +515,54 @@ class _ComingSoonBlock extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _OfflineCard extends StatelessWidget {
+  const _OfflineCard({required this.ageLabel});
+
+  final String ageLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.pink, width: 1.5),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.wifi_off_rounded, color: AppColors.pink),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Última leitura $ageLabel',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'A estufa segue no automático localmente. Confira se o '
+                  'ESP32 está no roteador; redes com página de login não '
+                  'funcionam.',
+                  style: AppTextStyles.handwritten(fontSize: 17),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

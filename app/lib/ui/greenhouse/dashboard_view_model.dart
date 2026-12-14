@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/repositories/reading_repository.dart';
 import '../../domain/models/reading.dart';
+import 'reading_age.dart';
 
 class DashboardViewModel extends ChangeNotifier {
   DashboardViewModel(this._repository);
@@ -16,6 +17,13 @@ class DashboardViewModel extends ChangeNotifier {
   Reading? reading;
   bool isLoading = true;
   String? error;
+
+  /// Estufa sem sinal: última leitura antiga demais.
+  bool get isOffline {
+    final current = reading;
+    if (current == null) return false;
+    return isStale(current.createdAt, DateTime.now());
+  }
 
   void start() {
     if (_subscription != null) return;

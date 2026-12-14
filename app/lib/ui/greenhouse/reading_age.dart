@@ -21,3 +21,19 @@ String formatReadingAge(DateTime? createdAt, DateTime now) {
   final hours = elapsed.inHours;
   return hours == 1 ? 'há 1 h' : 'há $hours h';
 }
+
+/// Limite a partir do qual a estufa é considerada sem sinal.
+///
+/// O ESP32 envia a cada 10 s (`INTERVALO_ENVIO`); passou disso, a leitura
+/// mostrada já está velha.
+const offlineThreshold = Duration(seconds: 30);
+
+/// Verdadeiro quando não há leitura ou a última é mais antiga que [threshold].
+bool isStale(
+  DateTime? createdAt,
+  DateTime now, {
+  Duration threshold = offlineThreshold,
+}) {
+  if (createdAt == null) return true;
+  return now.difference(createdAt) > threshold;
+}
