@@ -11,6 +11,7 @@ abstract final class ReadingContract {
   static const windowColumn = 'janela';
   static const modeColumn = 'modo';
   static const safetyColumn = 'seguranca';
+  static const alertColumn = 'alerta';
 
   static const windowOpenValue = 'aberta';
 }

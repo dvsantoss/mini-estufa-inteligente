@@ -68,6 +68,10 @@
    media do ADC (passo a passo no README).               */
 #define SOLO_SECO     3200    // ADC do solo seco   ->   0 %
 #define SOLO_UMIDO    1400    // ADC do solo umido  -> 100 %
+// ADC perto dos trilhos indica curto, fio solto ou leitura inutilizavel.
+// Ajuste apos medir o sensor real com CALIBRAR.
+#define SOLO_ADC_MIN_VALIDO 100
+#define SOLO_ADC_MAX_VALIDO 4000
 #define LDR_ESCURO       0    // ADC do LDR tapado  ->   0 %
 #define LDR_CLARO     4095    // ADC do LDR na luz  -> 100 %
 #define AMOSTRAS_CALIBRACAO 32
@@ -121,6 +125,7 @@ boolean segurancaOn  = true;  // comandos SEC ON / SEC OFF
 boolean bombaLigada  = false;
 boolean ventilando   = false;
 boolean sensorTempOk = true;
+boolean sensorSoloOk = false;
 boolean irrigacaoRapida = false;
 boolean descansoPulsoRapido = false;
 boolean ventilacaoMaxima = false;
@@ -238,8 +243,15 @@ void lerSensores() {
 
   // umidade do solo: ADC -> porcentagem
   leituraSolo = analogRead(SOLO);
-  umidadeSolo = map(leituraSolo, SOLO_SECO, SOLO_UMIDO, 0, 100);
-  umidadeSolo = constrain(umidadeSolo, 0, 100);
+  sensorSoloOk = leituraSolo > SOLO_ADC_MIN_VALIDO &&
+                 leituraSolo < SOLO_ADC_MAX_VALIDO;
+  if (sensorSoloOk) {
+    umidadeSolo = map(leituraSolo, SOLO_SECO, SOLO_UMIDO, 0, 100);
+    umidadeSolo = constrain(umidadeSolo, 0, 100);
+  } else if (modoAuto && bombaLigada) {
+    Serial.println("[ALERTA] Falha no sensor de solo -> bomba desligada");
+    desligarBomba();
+  }
 
   // luminosidade: ADC -> porcentagem
   leituraLdr = analogRead(LDR);
@@ -256,6 +268,13 @@ void lerSensores() {
              maximo; assim que secar, religa na hora.
    ============================================================ */
 void controlarIrrigacao() {
+  if (!sensorSoloOk) {
+    if (bombaLigada) {
+      Serial.println("[ALERTA] Falha no sensor de solo -> bomba desligada");
+      desligarBomba();
+    }
+    return;
+  }
   if (emDescansoPulsoRapido()) return;
   if (modoEconomico && umidadeSolo >= LIMITE_CRITICO) return;
   if (irrigacaoRapida) return;
@@ -498,6 +517,10 @@ void interpretarComando(String cmd) {
     Serial.println(">> Bomba DESLIGADA");
   }
   else if (cmd == "IRRIGAR") {
+    if (modoAuto && !sensorSoloOk) {
+      Serial.println("!! Ignorado: falha no sensor de solo.");
+      return;
+    }
     if (modoEconomico && umidadeSolo >= LIMITE_CRITICO) {
       Serial.println("!! Ignorado: irrigacao nao critica suspensa em ECO.");
       return;
@@ -643,8 +666,13 @@ void imprimirStatus() {
   }
 
   Serial.print("Umidade do solo : ");
-  Serial.print(umidadeSolo);
-  Serial.print(" % (ADC ");
+  if (sensorSoloOk) {
+    Serial.print(umidadeSolo);
+    Serial.print(" %");
+  } else {
+    Serial.print("falha no sensor");
+  }
+  Serial.print(" (ADC ");
   Serial.print(leituraSolo);
   Serial.println(")");
 
@@ -774,10 +802,14 @@ void atualizarLcd() {
   else if (tela == 2) {                   // umidade do solo
     lcd.print("Umidade do solo");
     lcd.setCursor(0, 1);
-    lcd.print(umidadeSolo);
-    lcd.print(" %  ");
-    if (umidadeSolo < limiteSoloMin) lcd.print("SECO");
-    else                           lcd.print("OK");
+    if (!sensorSoloOk) {
+      lcd.print("Erro sensor solo");
+    } else {
+      lcd.print(umidadeSolo);
+      lcd.print(" %  ");
+      if (umidadeSolo < limiteSoloMin) lcd.print("SECO");
+      else                           lcd.print("OK");
+    }
   }
   else if (tela == 3) {                   // luminosidade
     lcd.print("Luminosidade");
@@ -859,9 +891,14 @@ void manterWifi() {
 /* Monta o JSON com as leituras - pronto para o aplicativo */
 String montarJson() {
   String json = "{";
-  json += "\"temperatura\":" + String(temperatura, 1) + ",";
-  json += "\"umidadeAr\":" + String(umidadeAr, 1) + ",";
-  json += "\"umidadeSolo\":" + String(umidadeSolo) + ",";
+  json += "\"temperatura\":" + (sensorTempOk ? String(temperatura, 1) : String("null")) + ",";
+  json += "\"umidadeAr\":" + (sensorTempOk ? String(umidadeAr, 1) : String("null")) + ",";
+  json += "\"umidadeSolo\":" + (sensorSoloOk ? String(umidadeSolo) : String("null")) + ",";
+  json += "\"alerta\":";
+  if (!sensorTempOk && !sensorSoloOk) json += "\"falha_dht_solo\",";
+  else if (!sensorTempOk) json += "\"falha_dht\",";
+  else if (!sensorSoloOk) json += "\"falha_solo\",";
+  else json += "null,";
   json += "\"luminosidade\":" + String(luminosidade) + ",";
   json += "\"bomba\":" + String(bombaLigada ? "true" : "false") + ",";
   json += "\"cooler\":" + String(ventilando ? "true" : "false") + ",";

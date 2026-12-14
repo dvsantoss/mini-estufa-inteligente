@@ -22,6 +22,12 @@ A tabela `config` tem **uma linha só** (`id = 1`), que o app edita e o ESP32 l�
 
 As faixas são validadas no banco (`check`) e de novo no ESP32: um valor fora delas é ignorado e a estufa segue com os limites anteriores.
 
+### Falhas dos sensores
+
+O ESP32 sinaliza falha do DHT quando a leitura de temperatura ou umidade do ar é `NaN`. Para o sensor de solo, considera inválida uma leitura bruta do ADC de até `100` ou a partir de `4000` (escala 0–4095). Esses limites detectam leituras próximas dos extremos elétricos; confira os valores reais com `CALIBRAR` antes de ajustar `SOLO_ADC_MIN_VALIDO` e `SOLO_ADC_MAX_VALIDO` no firmware.
+
+As falhas aparecem no LCD e no campo `alerta` de `leituras` (`falha_dht`, `falha_solo` ou `falha_dht_solo`). Os valores dos sensores com falha são enviados como `null`. Em modo automático, a bomba desliga se o sensor de solo falhar e só volta a poder ligar quando houver uma leitura válida. Para aplicar a coluna no Supabase existente, execute a versão atualizada de [`supabase/schema.sql`](supabase/schema.sql) no SQL Editor antes de enviar o novo firmware.
+
 **Como o ESP32 usa:**
 
 - Lê a `config` a cada **15 s** e também **na hora em que recebe `AUTO`**. Assim o app pode salvar os limites e mandar `AUTO` para aplicar em ~2 s, sem esperar o ciclo.
