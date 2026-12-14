@@ -4,9 +4,40 @@ Miniestufa com ESP32 e app Flutter, integrados via Supabase para monitoramento e
 
 ## Criando o banco no Supabase
 
-O schema do banco (tabelas `leituras` e `comandos`, permissões, RLS e Realtime) está em [`supabase/schema.sql`](supabase/schema.sql). Para recriar o banco num projeto novo, abra o **SQL Editor** do Supabase, cole o conteúdo do arquivo e clique em **Run**. O script pode ser rodado de novo sem problemas: ele não duplica nada.
+O schema do banco (tabelas `leituras`, `comandos` e `config`, permissões, RLS e Realtime) está em [`supabase/schema.sql`](supabase/schema.sql). Para recriar o banco num projeto novo, abra o **SQL Editor** do Supabase, cole o conteúdo do arquivo e clique em **Run**. O script pode ser rodado de novo sem problemas: ele não duplica nada.
 
 Toda mudança no banco (coluna ou tabela nova, policy, etc.) deve ser feita **também** nesse arquivo, no mesmo PR.
+
+## Limites da automação (tabela `config`)
+
+A tabela `config` tem **uma linha só** (`id = 1`), que o app edita e o ESP32 lê:
+
+| Coluna                 | Faixa aceita | Padrão          | Uso                                                 |
+| ---------------------- | ------------ | --------------- | --------------------------------------------------- |
+| `limiteUmidadeSoloMin` | 10 a 70 %    | 35              | Abaixo disso a bomba liga                           |
+| `limiteTemperaturaMax` | 15 a 40 °C   | 28              | A partir disso o cooler liga e a janela abre        |
+| `perfil`               | texto livre  | `Personalizado` | Nome do perfil escolhido no app (só informativo)    |
+
+As faixas são validadas no banco (`check`) e de novo no ESP32: um valor fora delas é ignorado e a estufa segue com os limites anteriores.
+
+**Como o ESP32 usa:**
+
+- Lê a `config` a cada **15 s** e também **na hora em que recebe `AUTO`**. Assim o app pode salvar os limites e mandar `AUTO` para aplicar em ~2 s, sem esperar o ciclo.
+- Guarda os últimos limites na memória flash (NVS, via `Preferences`). Sem internet, ou depois de reiniciar, ele continua no automático com os últimos limites recebidos. A flash só é regravada quando algum valor muda.
+- Até a primeira leitura (ESP novo, sem nada salvo) valem os padrões 35 % e 28 °C.
+
+### Histerese
+
+Histerese é usar **um valor para ligar e outro para desligar**. Com um valor só, uma leitura oscilando em volta dele (ex.: 34 %, 35 %, 34 %) faria o relé ligar e desligar várias vezes por minuto (*chattering*), o que gasta o relé e a bomba. O app só define o limite de acionamento; a margem de volta é fixa no firmware:
+
+| Atuador        | Liga quando                     | Desliga quando                          | Margem   |
+| -------------- | ------------------------------- | --------------------------------------- | -------- |
+| Bomba (SEC ON) | solo < `limiteUmidadeSoloMin`   | solo ≥ `limiteUmidadeSoloMin` + 25 %    | 25 pontos |
+| Cooler + janela | temperatura ≥ `limiteTemperaturaMax` | temperatura ≤ `limiteTemperaturaMax` − 2 °C | 2 °C |
+
+- **Solo, 25 pontos:** a água demora a se espalhar até o sensor, e o sensor capacitivo varia alguns pontos entre leituras. Uma margem larga garante que cada acionamento faça uma rega de verdade, em vez de vários pulsos curtos. Com o limite máximo de 70 %, o desligamento fica em 95 %, ainda alcançável (o tempo máximo de 15 s do SEC ON protege se não chegar). Mantém o comportamento que já existia (35 % → 60 %).
+- **Temperatura, 2 °C:** o DHT11 tem resolução de 1 °C e precisão de ±2 °C, então uma margem menor que isso seria engolida pelo ruído do sensor. 2 °C é o suficiente para a ventilação de fato baixar a temperatura antes de fechar a janela. Mantém o que já existia (28 °C → 26 °C).
+- **SEC OFF:** a bomba desliga assim que o solo volta ao limite mínimo, sem margem. Esse modo já funcionava assim e não foi alterado.
 
 ## Rodando o app
 
