@@ -75,6 +75,12 @@ class ControlsView extends StatelessWidget {
                     v ? GreenhouseCommand.safetyOn : GreenhouseCommand.safetyOff,
                   ),
                 ),
+                const _Divider(),
+                _WindowSlider(
+                  angle: reading?.windowAngle,
+                  enabled: !isAuto,
+                  onSendAngle: controls.sendWindow,
+                ),
               ],
             ),
           ),
@@ -199,6 +205,114 @@ class _ControlSwitch extends StatelessWidget {
             ),
           ),
           InkSwitch(value: value, onChanged: enabled ? onChanged : null),
+        ],
+      ),
+    );
+  }
+}
+
+class _WindowSlider extends StatefulWidget {
+  const _WindowSlider({
+    required this.angle,
+    required this.enabled,
+    required this.onSendAngle,
+  });
+
+  final int? angle;
+  final bool enabled;
+  final ValueChanged<int> onSendAngle;
+
+  @override
+  State<_WindowSlider> createState() => _WindowSliderState();
+}
+
+class _WindowSliderState extends State<_WindowSlider> {
+  static const _maxAngle = 180.0;
+
+  double _percent = 0;
+  bool _dragging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncFromAngle();
+  }
+
+  @override
+  void didUpdateWidget(covariant _WindowSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_dragging) _syncFromAngle();
+  }
+
+  void _syncFromAngle() {
+    final angle = widget.angle;
+    if (angle != null) _percent = angle / _maxAngle * 100;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text(
+                'Janela',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
+              ),
+              if (!widget.enabled) ...[
+                const SizedBox(width: 8),
+                const Text(
+                  'bloqueado no AUTO',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.pink,
+                  ),
+                ),
+              ],
+              const Spacer(),
+              Text(
+                '${_percent.round()}%',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
+              ),
+            ],
+          ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: AppColors.green,
+              inactiveTrackColor: AppColors.switchOff,
+              thumbColor: AppColors.pink,
+              trackHeight: 6,
+            ),
+            child: Slider(
+              value: _percent.clamp(0, 100),
+              min: 0,
+              max: 100,
+              onChanged: widget.enabled
+                  ? (v) => setState(() {
+                      _percent = v;
+                      _dragging = true;
+                    })
+                  : null,
+              onChangeEnd: widget.enabled
+                  ? (v) {
+                      setState(() => _dragging = false);
+                      widget.onSendAngle((v * _maxAngle / 100).round());
+                    }
+                  : null,
+            ),
+          ),
         ],
       ),
     );

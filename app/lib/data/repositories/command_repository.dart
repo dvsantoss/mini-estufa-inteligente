@@ -11,6 +11,9 @@ class CommandRepository {
   Future<void> send(GreenhouseCommand command) =>
       _service.insert(toMap(command));
 
+  // A janela tem ângulo variável (0..180), por isso um comando dinâmico.
+  Future<void> sendWindow(int angle) => _service.insert(toWindowMap(angle));
+
   // Fila dos últimos comandos (mais recente primeiro).
   Stream<List<CommandEntry>> watchRecent({int limit = 4}) =>
       _service.watchRecent(limit: limit).map(
@@ -19,5 +22,9 @@ class CommandRepository {
 
   static Map<String, dynamic> toMap(GreenhouseCommand command) => {
     CommandContract.commandColumn: command.text,
+  };
+
+  static Map<String, dynamic> toWindowMap(int angle) => {
+    CommandContract.commandColumn: 'JANELA $angle',
   };
 }

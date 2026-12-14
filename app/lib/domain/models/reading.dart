@@ -10,6 +10,7 @@ class Reading {
     required this.isPumpOn,
     required this.isCoolerOn,
     required this.isWindowOpen,
+    required this.windowAngle,
     required this.mode,
     required this.isSafetyOn,
     required this.alert,
@@ -33,6 +34,7 @@ class Reading {
       isWindowOpen: window == null
           ? null
           : window == ReadingContract.windowOpenValue,
+      windowAngle: (data[ReadingContract.windowAngleColumn] as num?)?.toInt(),
       mode: GreenhouseMode.fromText(
         data[ReadingContract.modeColumn] as String?,
       ),
@@ -49,6 +51,7 @@ class Reading {
   final bool? isPumpOn;
   final bool? isCoolerOn;
   final bool? isWindowOpen;
+  final int? windowAngle;
   final GreenhouseMode? mode;
   final bool? isSafetyOn;
   final String? alert;

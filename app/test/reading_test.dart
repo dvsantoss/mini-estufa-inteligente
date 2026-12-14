@@ -14,6 +14,7 @@ void main() {
       'bomba': true,
       'cooler': false,
       'janela': 'fechada',
+      'anguloJanela': 90,
       'modo': 'MANUAL',
       'seguranca': true,
       'alerta': null,
@@ -26,6 +27,7 @@ void main() {
     expect(reading.isPumpOn, isTrue);
     expect(reading.isCoolerOn, isFalse);
     expect(reading.isWindowOpen, isFalse);
+    expect(reading.windowAngle, 90);
     expect(reading.mode, GreenhouseMode.manual);
     expect(reading.isSafetyOn, isTrue);
     expect(reading.alertMessage, isNull);
@@ -61,6 +63,7 @@ void main() {
     expect(reading.isPumpOn, isNull);
     expect(reading.isCoolerOn, isNull);
     expect(reading.isWindowOpen, isNull);
+    expect(reading.windowAngle, isNull);
     expect(reading.mode, isNull);
     expect(reading.isSafetyOn, isNull);
     expect(reading.alertMessage, isNull);

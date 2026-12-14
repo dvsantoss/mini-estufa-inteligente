@@ -30,13 +30,19 @@ class ControlsViewModel extends ChangeNotifier {
     );
   }
 
-  Future<void> send(GreenhouseCommand command) async {
+  Future<void> send(GreenhouseCommand command) =>
+      _run(() => _commandRepository.send(command));
+
+  Future<void> sendWindow(int angle) =>
+      _run(() => _commandRepository.sendWindow(angle));
+
+  Future<void> _run(Future<void> Function() action) async {
     isSending = true;
     lastError = null;
     notifyListeners();
 
     try {
-      await _commandRepository.send(command);
+      await action();
     } catch (_) {
       lastError = 'Não foi possível enviar o comando. Verifique a conexão.';
     } finally {
