@@ -3,11 +3,14 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/repositories/command_repository.dart';
+import '../../data/repositories/config_repository.dart';
 import '../../data/repositories/reading_repository.dart';
 import '../../data/services/command_service.dart';
+import '../../data/services/config_service.dart';
 import '../../data/services/reading_service.dart';
 import '../../ui/controls/controls_view_model.dart';
 import '../../ui/greenhouse/dashboard_view_model.dart';
+import '../../ui/settings/config_view_model.dart';
 
 class AppDependencies extends StatelessWidget {
   const AppDependencies({super.key, required this.child});
@@ -32,6 +35,13 @@ class AppDependencies extends StatelessWidget {
           create: (context) =>
               CommandRepository(context.read<CommandService>()),
         ),
+        Provider<ConfigService>(
+          create: (_) => ConfigService(Supabase.instance.client),
+        ),
+        Provider<ConfigRepository>(
+          create: (context) =>
+              ConfigRepository(context.read<ConfigService>()),
+        ),
         ChangeNotifierProvider<DashboardViewModel>(
           create: (context) =>
               DashboardViewModel(context.read<ReadingRepository>())..start(),
@@ -39,6 +49,10 @@ class AppDependencies extends StatelessWidget {
         ChangeNotifierProvider<ControlsViewModel>(
           create: (context) =>
               ControlsViewModel(context.read<CommandRepository>())..start(),
+        ),
+        ChangeNotifierProvider<ConfigViewModel>(
+          create: (context) => ConfigViewModel(context.read<ConfigRepository>())
+            ..load(),
         ),
       ],
       child: child,
