@@ -6,7 +6,7 @@ import '../../data/repositories/command_repository.dart';
 import '../../data/repositories/reading_repository.dart';
 import '../../data/services/command_service.dart';
 import '../../data/services/reading_service.dart';
-import '../../ui/readings/readings_view_model.dart';
+import '../../ui/greenhouse/dashboard_view_model.dart';
 
 class AppDependencies extends StatelessWidget {
   const AppDependencies({super.key, required this.child});
@@ -31,9 +31,9 @@ class AppDependencies extends StatelessWidget {
           create: (context) =>
               CommandRepository(context.read<CommandService>()),
         ),
-        ChangeNotifierProvider<ReadingsViewModel>(
+        ChangeNotifierProvider<DashboardViewModel>(
           create: (context) =>
-              ReadingsViewModel(context.read<ReadingRepository>())..start(),
+              DashboardViewModel(context.read<ReadingRepository>())..start(),
         ),
       ],
       child: child,

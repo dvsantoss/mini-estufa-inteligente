@@ -6,11 +6,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/repositories/reading_repository.dart';
 import '../../domain/models/reading.dart';
 
-class ReadingsViewModel extends ChangeNotifier {
-  ReadingsViewModel(this._repository);
+class DashboardViewModel extends ChangeNotifier {
+  DashboardViewModel(this._repository);
 
   final ReadingRepository _repository;
   StreamSubscription<Reading?>? _subscription;
+  Timer? _ticker;
 
   Reading? reading;
   bool isLoading = true;
@@ -34,11 +35,17 @@ class ReadingsViewModel extends ChangeNotifier {
         notifyListeners();
       },
     );
+
+    // Reavalia "há X s" a cada segundo, mesmo sem leitura nova.
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (reading != null) notifyListeners();
+    });
   }
 
   @override
   void dispose() {
     _subscription?.cancel();
+    _ticker?.cancel();
     super.dispose();
   }
 }
