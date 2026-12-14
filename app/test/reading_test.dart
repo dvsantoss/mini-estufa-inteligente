@@ -15,6 +15,9 @@ void main() {
       'cooler': false,
       'janela': 'fechada',
       'anguloJanela': 90,
+      'irrigacaoRapida': false,
+      'ventilacaoMaxima': true,
+      'modoEconomico': false,
       'modo': 'MANUAL',
       'seguranca': true,
       'alerta': null,
@@ -28,6 +31,9 @@ void main() {
     expect(reading.isCoolerOn, isFalse);
     expect(reading.isWindowOpen, isFalse);
     expect(reading.windowAngle, 90);
+    expect(reading.quickIrrigation, isFalse);
+    expect(reading.maxVentilation, isTrue);
+    expect(reading.ecoMode, isFalse);
     expect(reading.mode, GreenhouseMode.manual);
     expect(reading.isSafetyOn, isTrue);
     expect(reading.alertMessage, isNull);
@@ -51,6 +57,10 @@ void main() {
       'bomba': null,
       'cooler': null,
       'janela': null,
+      'anguloJanela': null,
+      'irrigacaoRapida': null,
+      'ventilacaoMaxima': null,
+      'modoEconomico': null,
       'modo': null,
       'seguranca': null,
       'alerta': null,
@@ -64,6 +74,9 @@ void main() {
     expect(reading.isCoolerOn, isNull);
     expect(reading.isWindowOpen, isNull);
     expect(reading.windowAngle, isNull);
+    expect(reading.quickIrrigation, isNull);
+    expect(reading.maxVentilation, isNull);
+    expect(reading.ecoMode, isNull);
     expect(reading.mode, isNull);
     expect(reading.isSafetyOn, isNull);
     expect(reading.alertMessage, isNull);

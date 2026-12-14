@@ -58,11 +58,17 @@ enum SensorTab {
         ar || luz => [(label: 'Só monitoramento', value: '—')],
       };
 
-  List<String> get comingSoon => switch (this) {
-    temp => const ['Ventilação máx.', 'Modo econômico'],
-    solo => const ['Irrigação rápida'],
-    ar || luz => const [],
-  };
+  List<({String label, bool active})> comingSoonFor(Reading reading) =>
+      switch (this) {
+        temp => [
+          (label: 'Ventilação máx.', active: reading.maxVentilation ?? false),
+          (label: 'Modo econômico', active: reading.ecoMode ?? false),
+        ],
+        solo => [
+          (label: 'Irrigação rápida', active: reading.quickIrrigation ?? false),
+        ],
+        ar || luz => const [],
+      };
 
   static String _onOff(bool? on) => on == true ? 'ligado' : 'desligado';
 }
@@ -119,6 +125,7 @@ class _GreenhouseViewState extends State<GreenhouseView> {
 
     final alert = reading.alertMessage;
     final offline = viewModel.isOffline;
+    final comingSoon = _tab.comingSoonFor(reading);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,9 +145,9 @@ class _GreenhouseViewState extends State<GreenhouseView> {
           opacity: offline ? 0.5 : 1,
           child: _SensorPanel(tab: _tab, reading: reading),
         ),
-        if (_tab.comingSoon.isNotEmpty) ...[
+        if (comingSoon.isNotEmpty) ...[
           const SizedBox(height: 14),
-          _ComingSoonBlock(pills: _tab.comingSoon),
+          _ComingSoonBlock(items: comingSoon),
         ],
       ],
     );
@@ -495,9 +502,9 @@ class _RangeBar extends StatelessWidget {
 }
 
 class _ComingSoonBlock extends StatelessWidget {
-  const _ComingSoonBlock({required this.pills});
+  const _ComingSoonBlock({required this.items});
 
-  final List<String> pills;
+  final List<({String label, bool active})> items;
 
   @override
   Widget build(BuildContext context) {
@@ -510,8 +517,12 @@ class _ComingSoonBlock extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final pill in pills)
-              Pill(label: pill, color: AppColors.textSecondary),
+            for (final item in items)
+              Pill(
+                label: item.label,
+                selected: item.active,
+                color: item.active ? AppColors.green : AppColors.textSecondary,
+              ),
           ],
         ),
       ],

@@ -18,6 +18,11 @@ void main() {
       GreenhouseCommand.ventilationOn: 'VENT ON',
       GreenhouseCommand.ventilationOff: 'VENT OFF',
       GreenhouseCommand.status: 'STATUS',
+      GreenhouseCommand.irrigate: 'IRRIGAR',
+      GreenhouseCommand.ventMaxOn: 'VENTMAX ON',
+      GreenhouseCommand.ventMaxOff: 'VENTMAX OFF',
+      GreenhouseCommand.ecoOn: 'ECO ON',
+      GreenhouseCommand.ecoOff: 'ECO OFF',
     });
   });
 
