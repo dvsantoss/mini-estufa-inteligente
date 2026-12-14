@@ -11,6 +11,8 @@ cp env.example.json env.json
 flutter run --dart-define-from-file=env.json
 ```
 
+Para testar no navegador, use `flutter run -d chrome --dart-define-from-file=env.json`. O layout foi pensado para celular: no Chrome, ative a visualização de dispositivo (Ctrl+Shift+M) com largura de 390 px.
+
 ## Organização
 
 O fluxo de dados é `View → ViewModel → Repository → Service → Supabase`. `main.dart` inicializa o Supabase, `app.dart` configura o MaterialApp, `core/config/` define o tema e `core/di/app_dependencies.dart` injeta as dependências com `MultiProvider`.
