@@ -6,7 +6,8 @@ enum GreenhouseCommand {
   pumpOn('BOMBA ON'),
   pumpOff('BOMBA OFF'),
   ventilationOn('VENT ON'),
-  ventilationOff('VENT OFF');
+  ventilationOff('VENT OFF'),
+  status('STATUS');
 
   const GreenhouseCommand(this.text);
 

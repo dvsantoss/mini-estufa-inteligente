@@ -17,6 +17,7 @@ void main() {
       GreenhouseCommand.pumpOff: 'BOMBA OFF',
       GreenhouseCommand.ventilationOn: 'VENT ON',
       GreenhouseCommand.ventilationOff: 'VENT OFF',
+      GreenhouseCommand.status: 'STATUS',
     });
   });
 
