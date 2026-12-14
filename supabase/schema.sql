@@ -19,7 +19,7 @@ alter table leituras add column if not exists "anguloJanela" int;
 alter table leituras add column if not exists "irrigacaoRapida" boolean;
 alter table leituras add column if not exists "ventilacaoMaxima" boolean;
 alter table leituras add column if not exists "modoEconomico" boolean;
-alter table leituras add column if not exists alerta text;
+alter table leituras add column if not exists alerta text; -- falha de sensor, ex.: 'falha_dht'; null = sem alerta
 
 create table if not exists comandos (
   id bigint generated always as identity primary key,
@@ -38,6 +38,11 @@ create table if not exists config (
 );
 
 insert into config (id) values (1) on conflict (id) do nothing;
+
+-- acesso da chave pública às tabelas (projetos novos não concedem sozinhos); o RLS abaixo filtra as linhas
+grant select, insert on leituras to anon;
+grant select, insert, update on comandos to anon;
+grant select, update on config to anon;
 
 -- segurança: só o necessário para o ESP e o app
 alter table leituras enable row level security;
