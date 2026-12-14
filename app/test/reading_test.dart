@@ -1,32 +1,69 @@
-import 'package:estufa/data/repositories/reading_repository.dart';
+import 'package:estufa/domain/models/greenhouse_mode.dart';
+import 'package:estufa/domain/models/reading.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('converts sensor values from Supabase numeric types', () {
-    final reading = ReadingRepository.parse({
+  test('maps every field sent by the ESP32', () {
+    final reading = Reading.fromMap({
+      'id': 1,
+      'created_at': '2026-12-13T14:30:00+00:00',
       'temperatura': 27,
       'umidadeAr': 63.5,
       'umidadeSolo': 41,
       'luminosidade': 80,
+      'bomba': true,
+      'cooler': false,
+      'janela': 'fechada',
+      'modo': 'MANUAL',
+      'seguranca': true,
     });
 
     expect(reading.temperature, 27.0);
     expect(reading.airHumidity, 63.5);
     expect(reading.soilMoisture, 41);
     expect(reading.luminosity, 80);
+    expect(reading.isPumpOn, isTrue);
+    expect(reading.isCoolerOn, isFalse);
+    expect(reading.isWindowOpen, isFalse);
+    expect(reading.mode, GreenhouseMode.manual);
+    expect(reading.isSafetyOn, isTrue);
+    expect(reading.createdAt, DateTime.utc(2026, 12, 13, 14, 30));
   });
 
-  test('accepts nullable sensor columns from the database schema', () {
-    final reading = ReadingRepository.parse({
+  test('maps open window and AUTO mode', () {
+    final reading = Reading.fromMap({'janela': 'aberta', 'modo': 'AUTO'});
+
+    expect(reading.isWindowOpen, isTrue);
+    expect(reading.mode, GreenhouseMode.auto);
+  });
+
+  test('accepts nullable columns from the database schema', () {
+    final reading = Reading.fromMap({
+      'created_at': null,
       'temperatura': null,
       'umidadeAr': null,
       'umidadeSolo': null,
       'luminosidade': null,
+      'bomba': null,
+      'cooler': null,
+      'janela': null,
+      'modo': null,
+      'seguranca': null,
     });
 
     expect(reading.temperature, isNull);
     expect(reading.airHumidity, isNull);
     expect(reading.soilMoisture, isNull);
     expect(reading.luminosity, isNull);
+    expect(reading.isPumpOn, isNull);
+    expect(reading.isCoolerOn, isNull);
+    expect(reading.isWindowOpen, isNull);
+    expect(reading.mode, isNull);
+    expect(reading.isSafetyOn, isNull);
+    expect(reading.createdAt, isNull);
+  });
+
+  test('ignores an unknown mode', () {
+    expect(Reading.fromMap({'modo': 'TURBO'}).mode, isNull);
   });
 }
