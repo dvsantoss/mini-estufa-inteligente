@@ -2,7 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../data/repositories/command_repository.dart';
 import '../../data/repositories/reading_repository.dart';
+import '../../data/services/command_service.dart';
 import '../../data/services/reading_service.dart';
 import '../../ui/readings/readings_view_model.dart';
 
@@ -21,6 +23,13 @@ class AppDependencies extends StatelessWidget {
         Provider<ReadingRepository>(
           create: (context) =>
               ReadingRepository(context.read<ReadingService>()),
+        ),
+        Provider<CommandService>(
+          create: (_) => CommandService(Supabase.instance.client),
+        ),
+        Provider<CommandRepository>(
+          create: (context) =>
+              CommandRepository(context.read<CommandService>()),
         ),
         ChangeNotifierProvider<ReadingsViewModel>(
           create: (context) =>
