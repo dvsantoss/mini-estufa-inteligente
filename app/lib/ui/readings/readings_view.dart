@@ -19,6 +19,32 @@ class ReadingsView extends StatelessWidget {
         (_, _, null) => const Center(child: Text('Ainda não há leituras.')),
         (_, _, final value?) => ListView(
           children: [
+            if (value.alertMessage case final message?)
+              Card(
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        color: Theme.of(context).colorScheme.onErrorContainer,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          message,
+                          style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onErrorContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ListTile(
               title: const Text('Temperatura'),
               trailing: Text(

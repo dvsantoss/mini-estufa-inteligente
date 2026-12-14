@@ -16,6 +16,7 @@ void main() {
       'janela': 'fechada',
       'modo': 'MANUAL',
       'seguranca': true,
+      'alerta': null,
     });
 
     expect(reading.temperature, 27.0);
@@ -27,6 +28,7 @@ void main() {
     expect(reading.isWindowOpen, isFalse);
     expect(reading.mode, GreenhouseMode.manual);
     expect(reading.isSafetyOn, isTrue);
+    expect(reading.alertMessage, isNull);
     expect(reading.createdAt, DateTime.utc(2026, 12, 13, 14, 30));
   });
 
@@ -49,6 +51,7 @@ void main() {
       'janela': null,
       'modo': null,
       'seguranca': null,
+      'alerta': null,
     });
 
     expect(reading.temperature, isNull);
@@ -60,10 +63,25 @@ void main() {
     expect(reading.isWindowOpen, isNull);
     expect(reading.mode, isNull);
     expect(reading.isSafetyOn, isNull);
+    expect(reading.alertMessage, isNull);
     expect(reading.createdAt, isNull);
   });
 
   test('ignores an unknown mode', () {
     expect(Reading.fromMap({'modo': 'TURBO'}).mode, isNull);
+  });
+
+  test('maps simultaneous sensor failures and missing measurements', () {
+    final reading = Reading.fromMap({
+      'alerta': 'falha_dht_solo',
+      'temperatura': null,
+      'umidadeAr': null,
+      'umidadeSolo': null,
+    });
+
+    expect(reading.alertMessage, contains('sensores DHT e de umidade do solo'));
+    expect(reading.temperature, isNull);
+    expect(reading.airHumidity, isNull);
+    expect(reading.soilMoisture, isNull);
   });
 }

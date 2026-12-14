@@ -12,6 +12,7 @@ class Reading {
     required this.isWindowOpen,
     required this.mode,
     required this.isSafetyOn,
+    required this.alert,
     required this.createdAt,
   });
 
@@ -36,6 +37,7 @@ class Reading {
         data[ReadingContract.modeColumn] as String?,
       ),
       isSafetyOn: data[ReadingContract.safetyColumn] as bool?,
+      alert: data[ReadingContract.alertColumn] as String?,
       createdAt: createdAt == null ? null : DateTime.tryParse(createdAt),
     );
   }
@@ -49,5 +51,15 @@ class Reading {
   final bool? isWindowOpen;
   final GreenhouseMode? mode;
   final bool? isSafetyOn;
+  final String? alert;
   final DateTime? createdAt;
+
+  String? get alertMessage => switch (alert) {
+    'falha_dht' => 'Falha no sensor de temperatura e umidade do ar (DHT).',
+    'falha_solo' =>
+      'Falha no sensor de umidade do solo. Irrigação automática suspensa.',
+    'falha_dht_solo' => 'Falha nos sensores DHT e de umidade do solo. Irrigação automática suspensa.',
+    null => null,
+    _ => 'Falha de sensor: $alert',
+  };
 }
