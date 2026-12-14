@@ -68,6 +68,7 @@ Envie os comandos pelo Monitor Serial (com terminação de linha) ou pela coluna
 | Comando | Efeito |
 | --- | --- |
 | `STATUS` | Mostra sensores e estados dos atuadores. |
+| `CALIBRAR` | Mostra mínimo, média e máximo do ADC bruto do solo e do LDR (32 amostras). |
 | `AUTO` / `MANUAL` | Alterna entre controle automático e manual. |
 | `SEC ON` / `SEC OFF` | Ativa ou desativa o limite de 15 s e o descanso de 60 s da bomba automática. |
 | `BOMBA ON` / `BOMBA OFF` | Liga ou desliga a bomba em modo manual. `BOMBA OFF` também interrompe `IRRIGAR`. |
@@ -79,6 +80,35 @@ Envie os comandos pelo Monitor Serial (com terminação de linha) ou pela coluna
 | `AJUDA` | Lista os comandos no Monitor Serial. |
 
 Em `ECO ON`, comandos que abririam a janela são recusados. A irrigação continua permitida quando o solo está abaixo de 20%. Cada leitura enviada inclui `anguloJanela`, `irrigacaoRapida`, `ventilacaoMaxima` e `modoEconomico`.
+
+## Calibração dos sensores
+
+O ADC do ESP32 tem 12 bits (0 a 4095), então os valores herdados do Arduino UNO (0 a 1023) não servem. O firmware converte a leitura bruta em porcentagem com `map()` entre dois pontos de referência, definidos no início do `mini-estufa-esp32.ino`:
+
+```
+ADC  SOLO_SECO ───────────────── SOLO_UMIDO
+ %       0 %                       100 %
+```
+
+Com a estufa montada e o Monitor Serial aberto (115200 baud), envie `CALIBRAR` em cada situação abaixo e anote a **média**:
+
+1. **Solo seco**: sensor no ar, limpo e seco → `SOLO_SECO`.
+2. **Solo úmido**: sensor no copo d'água até a linha de imersão (ou na terra recém-regada) → `SOLO_UMIDO`.
+3. **LDR no escuro**: LDR tapado com o dedo ou fita → `LDR_ESCURO`.
+4. **LDR na luz**: lanterna do celular perto do LDR (ou a luz que a estufa recebe de dia) → `LDR_CLARO`.
+
+Copie os valores para os `#define` e grave o firmware de novo. A ordem não importa: se o seu circuito der ADC maior no escuro, `LDR_ESCURO` fica maior que `LDR_CLARO` e o `map()` inverte sozinho. Confira com `STATUS` que o solo seco marca perto de 0 % e o úmido perto de 100 %.
+
+Se o mínimo e o máximo de uma mesma medição ficarem muito distantes (centenas de unidades), o fio está com mau contato ou ruído: revise a fiação antes de anotar.
+
+### Valores medidos
+
+| Constante | Situação | ADC (média) | Data |
+| --- | --- | --- | --- |
+| `SOLO_SECO` | sensor no ar | _a medir_ | |
+| `SOLO_UMIDO` | sensor na água | _a medir_ | |
+| `LDR_ESCURO` | LDR tapado | _a medir_ | |
+| `LDR_CLARO` | LDR com lanterna | _a medir_ | |
 
 ## Configurando o `secrets.h`
 
