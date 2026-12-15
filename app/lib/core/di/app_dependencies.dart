@@ -8,6 +8,7 @@ import '../../data/repositories/reading_repository.dart';
 import '../../data/services/command_service.dart';
 import '../../data/services/config_service.dart';
 import '../../data/services/reading_service.dart';
+import '../../data/services/speech_service.dart';
 import '../../ui/controls/controls_view_model.dart';
 import '../../ui/greenhouse/dashboard_view_model.dart';
 import '../../ui/settings/config_view_model.dart';
@@ -42,6 +43,7 @@ class AppDependencies extends StatelessWidget {
           create: (context) =>
               ConfigRepository(context.read<ConfigService>()),
         ),
+        Provider<SpeechService>(create: (_) => SpeechService()),
         ChangeNotifierProvider<DashboardViewModel>(
           create: (context) =>
               DashboardViewModel(context.read<ReadingRepository>())..start(),

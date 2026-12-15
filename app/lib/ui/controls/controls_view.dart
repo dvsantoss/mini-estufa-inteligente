@@ -16,6 +16,7 @@ import '../core/widgets/page_header.dart';
 import '../core/widgets/paper_card.dart';
 import '../core/widgets/section_label.dart';
 import '../greenhouse/dashboard_view_model.dart';
+import '../voice/voice_command_view.dart';
 import 'controls_view_model.dart';
 import 'window_position.dart';
 
@@ -46,7 +47,21 @@ class ControlsView extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
-          const PageHeader(title: 'Controles', subtitle: 'Comandos para o ESP32'),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Expanded(
+                child: PageHeader(
+                  title: 'Controles',
+                  subtitle: 'Comandos para o ESP32',
+                ),
+              ),
+              _VoiceButton(
+                onTap: () =>
+                    Navigator.of(context).push(VoiceCommandView.route()),
+              ),
+            ],
+          ),
           const SizedBox(height: 14),
           if (dashboard.isOffline) ...[
             Transform.rotate(
@@ -155,6 +170,35 @@ class ControlsView extends StatelessWidget {
           const SizedBox(height: 14),
           _CommandQueue(commands: controls.commands),
         ],
+      ),
+    );
+  }
+}
+
+// Abre a tela de comando por voz
+class _VoiceButton extends StatelessWidget {
+  const _VoiceButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Comando por voz',
+      child: Material(
+        color: AppColors.pink,
+        shape: const CircleBorder(
+          side: BorderSide(color: AppColors.ink, width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: const SizedBox(
+            width: 52,
+            height: 52,
+            child: Icon(Icons.mic, color: AppColors.card, size: 26),
+          ),
+        ),
       ),
     );
   }

@@ -37,6 +37,7 @@ dependencies:
   supabase_flutter: ^2.18.5
   provider: ^6.1.6
   google_fonts: ^9.0.0
+  speech_to_text: ^7.5.0
 
 dev_dependencies:
   flutter_test:

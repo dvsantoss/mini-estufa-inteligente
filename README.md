@@ -109,6 +109,36 @@ Envie os comandos pelo Monitor Serial (com terminação de linha) ou pela coluna
 
 Em `ECO ON`, comandos que abririam a janela são recusados. A irrigação continua permitida quando o solo está abaixo de 20%. Cada leitura enviada inclui `anguloJanela`, `irrigacaoRapida`, `ventilacaoMaxima` e `modoEconomico`.
 
+## Comandos por voz
+
+No app, o botão de microfone da aba **Controles** abre a tela de voz. A frase reconhecida (em pt-BR) vira um dos comandos acima e é gravada na tabela `comandos`. Maiúsculas, acentos e pontuação não importam, e o verbo pode vir em qualquer forma da lista (`liga`, `ligar`, `ligue`…).
+
+| Frase (exemplos) | Comando enviado |
+| --- | --- |
+| "liga a bomba", "ativar bomba" | `BOMBA ON` |
+| "desliga a bomba", "para a bomba" | `BOMBA OFF` |
+| "ativar ventilação", "liga o cooler" | `VENT ON` |
+| "desativar ventilação", "desliga o cooler" | `VENT OFF` |
+| "ventilação máxima", "liga a ventilação no máximo" | `VENTMAX ON` |
+| "desliga a ventilação máxima" | `VENTMAX OFF` |
+| "abrir janela", "abre a janela" | `JANELA 90` |
+| "fechar janela", "fecha a janela" | `JANELA 0` |
+| "irrigar", "irriga" | `IRRIGAR` |
+| "modo automático", "desativar modo manual" | `AUTO` |
+| "modo manual", "desativar modo automático" | `MANUAL` |
+| "modo econômico", "ativar economia" | `ECO ON` |
+| "desativar modo econômico" | `ECO OFF` |
+| "ligar segurança" / "desligar segurança" | `SEC ON` / `SEC OFF` |
+| "status", "estado da estufa" | `STATUS` |
+
+Palavras reconhecidas:
+
+- **Ligar:** liga, ligar, ligue, ativa, ativar, ative, abre, abrir, abra, aciona, acionar, acione.
+- **Desligar:** desliga, desligar, desligue, desativa, desativar, desative, fecha, fechar, feche, parar, pare e "para" no início da frase.
+- **Alvos:** bomba; ventilação, ventilador, ventoinha, cooler (+ máxima, máximo, total); janela; irrigar, irriga, irrigue, irrigação; automático, automática, auto; manual; eco, econômico, economia; segurança; status, estado.
+
+Bomba, ventilação, janela e segurança precisam de um verbo. Frases com dois alvos ("liga a bomba e a ventilação") ou com "liga" e "desliga" juntos não são reconhecidas, para não enviar o comando errado. Se a estufa estiver em AUTO e o comando só funcionar em MANUAL (bomba, ventilação e janela), o app envia `MANUAL` antes e avisa na tela.
+
 ## Calibração dos sensores
 
 O ADC do ESP32 tem 12 bits (0 a 4095), então os valores herdados do Arduino UNO (0 a 1023) não servem. O firmware converte a leitura bruta em porcentagem com `map()` entre dois pontos de referência, definidos no início do `mini-estufa-esp32.ino`:
