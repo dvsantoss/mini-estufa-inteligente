@@ -1,6 +1,6 @@
+import 'package:estufa/domain/models/failures.dart';
 import 'package:estufa/ui/auth/login_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'fake_auth_repository.dart';
 
@@ -47,7 +47,7 @@ void main() {
     login
       ..setEmail('davi@email.com')
       ..setPassword('123456');
-    auth.failWith = const AuthException('x', code: 'invalid_credentials');
+    auth.failWith = const AuthFailure(AuthFailureReason.invalidCredentials);
     await login.submitEmail();
     expect(login.error, 'E-mail ou senha incorretos.');
 
@@ -58,9 +58,9 @@ void main() {
   });
 
   test(
-    'Google: erro do Supabase traduzido, navegador fechado vira aviso',
+    'Google: erro de auth traduzido, navegador fechado vira aviso',
     () async {
-      auth.failWith = AuthRetryableFetchException();
+      auth.failWith = const AuthFailure(AuthFailureReason.offline);
       await login.signInWithGoogle();
       expect(login.error, 'Sem conexão com o servidor.');
 
@@ -98,10 +98,7 @@ void main() {
       ..setEmail('davi@email.com')
       ..startEmail(EmailAuthMode.resetPassword);
 
-    auth.failWith = const AuthException(
-      'x',
-      code: 'over_email_send_rate_limit',
-    );
+    auth.failWith = const AuthFailure(AuthFailureReason.tooManyEmails);
     await login.submitEmail();
     expect(
       login.error,

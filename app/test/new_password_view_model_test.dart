@@ -1,6 +1,6 @@
+import 'package:estufa/domain/models/failures.dart';
 import 'package:estufa/ui/auth/new_password_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'fake_auth_repository.dart';
 
@@ -29,7 +29,7 @@ void main() {
   test('erro ao salvar vira mensagem', () async {
     form.setPassword('123456');
 
-    auth.failWith = const AuthException('x', code: 'same_password');
+    auth.failWith = const AuthFailure(AuthFailureReason.samePassword);
     await form.submit();
     expect(form.error, 'A senha nova precisa ser diferente da antiga.');
 
