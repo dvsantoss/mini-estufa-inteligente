@@ -9,9 +9,10 @@ import '../core/widgets/paper_card.dart';
 import '../core/widgets/pill.dart';
 import '../core/widgets/section_label.dart';
 import '../settings/config_view_model.dart';
+import 'chart_summary.dart';
 import 'history_metric.dart';
+import 'history_range.dart';
 import 'history_view_model.dart';
-import 'hourly_summary.dart';
 import 'reading_events.dart';
 
 class HistoryView extends StatelessWidget {
@@ -35,7 +36,12 @@ class HistoryView extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-            const PageHeader(title: 'Histórico', subtitle: 'Últimas 24 horas'),
+            PageHeader(title: 'Histórico', subtitle: history.range.subtitle),
+            const SizedBox(height: 14),
+            _RangeSelector(
+              selected: history.range,
+              onSelect: history.selectRange,
+            ),
             const SizedBox(height: 14),
             Wrap(
               spacing: 6,
@@ -62,14 +68,15 @@ class HistoryView extends StatelessWidget {
               else
                 const SizedBox.shrink()
             else if (summary.isEmpty)
-              const _Message(
-                'nenhuma leitura nas últimas 24 horas.\n'
+              _Message(
+                'nenhuma leitura nos ${history.range.subtitle.toLowerCase()}.\n'
                 'assim que a estufa enviar, aparecem aqui.',
               )
             else
               _ChartCard(
                 summary: summary,
                 metric: history.metric,
+                range: history.range,
                 config: config,
               ),
             if (history.hasData) ...[
@@ -89,11 +96,13 @@ class _ChartCard extends StatelessWidget {
   const _ChartCard({
     required this.summary,
     required this.metric,
+    required this.range,
     required this.config,
   });
 
-  final HourlySummary summary;
+  final ChartSummary summary;
   final HistoryMetric metric;
+  final HistoryRange range;
   final Config config;
 
   static const _chartHeight = 150.0;
@@ -101,7 +110,7 @@ class _ChartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bars = summary.bars;
-    final range =
+    final spread =
         '${metric.format(summary.min!)} – ${metric.format(summary.max!)}';
 
     return PaperCard(
@@ -129,7 +138,7 @@ class _ChartCard extends StatelessWidget {
                 ),
               ),
               Text(
-                range,
+                spread,
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -140,8 +149,9 @@ class _ChartCard extends StatelessWidget {
           const SizedBox(height: 12),
           Semantics(
             label:
-                'Gráfico de barras por hora de ${metric.label}, '
-                'média ${metric.format(summary.average!)}, faixa $range',
+                'Gráfico de barras de ${metric.label}, '
+                '${range.subtitle.toLowerCase()}, '
+                'média ${metric.format(summary.average!)}, faixa $spread',
             child: ExcludeSemantics(
               child: Container(
                 height: _chartHeight,
@@ -166,10 +176,8 @@ class _ChartCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              for (final hour in [0, 6, 12, 18])
-                _AxisLabel(
-                  '${bars[hour].start.hour.toString().padLeft(2, '0')}h',
-                ),
+              for (final i in [0, 6, 12, 18])
+                _AxisLabel(range.axisLabel(bars[i].start)),
               const _AxisLabel('agora'),
             ],
           ),
@@ -178,9 +186,9 @@ class _ChartCard extends StatelessWidget {
     );
   }
 
-  Widget _bar(HourlyBar bar) {
+  Widget _bar(ChartBar bar) {
     final height = summary.heightOf(bar);
-    // Hora sem leitura: espaço vazio no gráfico
+    // Minuto/hora sem leitura: espaço vazio no gráfico
     if (height == null) return const SizedBox.shrink();
 
     return Container(
@@ -190,6 +198,61 @@ class _ChartCard extends StatelessWidget {
             ? AppColors.pink
             : AppColors.green,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
+      ),
+    );
+  }
+}
+
+// Alterna entre a janela recente (1 min por barra) e a de 24 h (1 h por barra)
+class _RangeSelector extends StatelessWidget {
+  const _RangeSelector({required this.selected, required this.onSelect});
+
+  final HistoryRange selected;
+  final ValueChanged<HistoryRange> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: AppColors.ink, width: 2),
+      ),
+      child: Row(
+        children: [
+          for (final range in HistoryRange.values)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: range == selected,
+                child: Material(
+                  color: range == selected ? AppColors.ink : Colors.transparent,
+                  shape: const StadiumBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => onSelect(range),
+                    child: SizedBox(
+                      height: 34,
+                      child: Center(
+                        child: Text(
+                          range.label,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.5,
+                            color: range == selected
+                                ? AppColors.card
+                                : AppColors.ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

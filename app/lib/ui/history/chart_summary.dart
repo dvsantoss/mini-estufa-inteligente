@@ -1,71 +1,67 @@
 import '../../domain/models/reading.dart';
 import 'history_metric.dart';
+import 'history_range.dart';
 
-const historyHours = 24;
+typedef ChartBar = ({DateTime start, double? average});
 
-/// Início da janela: a hora cheia de 23 h atrás, para a última barra ser a hora atual.
-DateTime historyWindowStart(DateTime now) => DateTime(
-  now.year,
-  now.month,
-  now.day,
-  now.hour,
-).subtract(const Duration(hours: historyHours - 1));
-
-typedef HourlyBar = ({DateTime start, double? average});
-
-/// Barras por hora e estatísticas de uma grandeza nas últimas 24 h.
-class HourlySummary {
-  const HourlySummary({
+/// Barras e estatísticas de uma grandeza dentro da janela do gráfico.
+class ChartSummary {
+  const ChartSummary({
     required this.bars,
     required this.average,
     required this.min,
     required this.max,
   });
 
-  factory HourlySummary.from(
+  factory ChartSummary.from(
     List<Reading> readings,
     HistoryMetric metric,
+    HistoryRange range,
     DateTime now,
   ) {
-    final start = historyWindowStart(now);
-    final sums = List.filled(historyHours, 0.0);
-    final counts = List.filled(historyHours, 0);
+    const count = HistoryRange.barCount;
+    final start = range.windowStart(now);
+    final barMicros = range.barDuration.inMicroseconds;
+    final sums = List.filled(count, 0.0);
+    final counts = List.filled(count, 0);
     double? min;
     double? max;
     var total = 0.0;
-    var count = 0;
+    var totalCount = 0;
 
     for (final reading in readings) {
       final value = metric.valueOf(reading)?.toDouble();
       final createdAt = reading.createdAt;
-      if (value == null || createdAt == null) continue;
+      if (value == null || createdAt == null || createdAt.isBefore(start)) {
+        continue;
+      }
 
-      final hour = createdAt.toLocal().difference(start).inHours;
-      if (createdAt.isBefore(start) || hour >= historyHours) continue;
+      final index = createdAt.difference(start).inMicroseconds ~/ barMicros;
+      if (index >= count) continue;
 
-      sums[hour] += value;
-      counts[hour]++;
+      sums[index] += value;
+      counts[index]++;
       total += value;
-      count++;
+      totalCount++;
       if (min == null || value < min) min = value;
       if (max == null || value > max) max = value;
     }
 
-    return HourlySummary(
+    return ChartSummary(
       bars: [
-        for (var hour = 0; hour < historyHours; hour++)
+        for (var i = 0; i < count; i++)
           (
-            start: start.add(Duration(hours: hour)),
-            average: counts[hour] == 0 ? null : sums[hour] / counts[hour],
+            start: start.add(range.barDuration * i),
+            average: counts[i] == 0 ? null : sums[i] / counts[i],
           ),
       ],
-      average: count == 0 ? null : total / count,
+      average: totalCount == 0 ? null : total / totalCount,
       min: min,
       max: max,
     );
   }
 
-  final List<HourlyBar> bars;
+  final List<ChartBar> bars;
   final double? average;
   final double? min;
   final double? max;
@@ -73,7 +69,7 @@ class HourlySummary {
   bool get isEmpty => average == null;
 
   /// Altura da barra (0–1): a menor média fica em 18% para continuar visível.
-  double? heightOf(HourlyBar bar) {
+  double? heightOf(ChartBar bar) {
     final value = bar.average;
     if (value == null) return null;
 

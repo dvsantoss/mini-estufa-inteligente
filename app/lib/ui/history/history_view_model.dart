@@ -3,8 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/repositories/reading_repository.dart';
 import '../../domain/models/reading.dart';
+import 'chart_summary.dart';
 import 'history_metric.dart';
-import 'hourly_summary.dart';
+import 'history_range.dart';
 import 'reading_events.dart';
 
 class HistoryViewModel extends ChangeNotifier {
@@ -21,7 +22,9 @@ class HistoryViewModel extends ChangeNotifier {
   DateTime? _loadedAt;
 
   HistoryMetric metric = HistoryMetric.temp;
-  HourlySummary? summary;
+  // Começa no recente: com a estufa recém-ligada, o de 24 h fica quase vazio
+  HistoryRange range = HistoryRange.recent;
+  ChartSummary? summary;
   List<ReadingEvent> events = const [];
   bool isLoading = false;
   String? error;
@@ -35,7 +38,10 @@ class HistoryViewModel extends ChangeNotifier {
 
     final now = _clock();
     try {
-      _readings = await _repository.fetchSince(historyWindowStart(now));
+      // Busca a janela maior; a de minutos é um recorte dela
+      _readings = await _repository.fetchSince(
+        HistoryRange.day.windowStart(now),
+      );
       _loadedAt = now;
       events = deriveEvents(_readings);
       _summarize();
@@ -64,9 +70,16 @@ class HistoryViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void selectRange(HistoryRange value) {
+    if (value == range) return;
+    range = value;
+    _summarize();
+    notifyListeners();
+  }
+
   void _summarize() {
     final loadedAt = _loadedAt;
     if (loadedAt == null) return;
-    summary = HourlySummary.from(_readings, metric, loadedAt);
+    summary = ChartSummary.from(_readings, metric, range, loadedAt);
   }
 }

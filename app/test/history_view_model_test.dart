@@ -1,6 +1,7 @@
 import 'package:estufa/data/repositories/reading_repository.dart';
 import 'package:estufa/domain/models/reading.dart';
 import 'package:estufa/ui/history/history_metric.dart';
+import 'package:estufa/ui/history/history_range.dart';
 import 'package:estufa/ui/history/history_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -25,10 +26,11 @@ class _FakeReadingRepository implements ReadingRepository {
 
 Reading _reading(
   int minute, {
+  int hour = 14,
   required double temperature,
   required int soil,
 }) => Reading.fromMap({
-  'created_at': DateTime(2026, 12, 15, 14, minute).toUtc().toIso8601String(),
+  'created_at': DateTime(2026, 12, 15, hour, minute).toUtc().toIso8601String(),
   'temperatura': temperature,
   'umidadeSolo': soil,
   'bomba': soil < 35,
@@ -42,16 +44,18 @@ void main() {
   setUp(() {
     now = DateTime(2026, 12, 15, 14, 40);
     repository = _FakeReadingRepository([
-      _reading(0, temperature: 26, soil: 40),
-      _reading(10, temperature: 28, soil: 30),
+      _reading(0, hour: 12, temperature: 30, soil: 50),
+      _reading(30, temperature: 26, soil: 40),
+      _reading(35, temperature: 28, soil: 30),
     ]);
     viewModel = HistoryViewModel(repository, clock: () => now);
   });
 
-  test('busca desde o início da janela e resume a temperatura', () async {
+  test('busca as 24 h e começa no gráfico recente', () async {
     await viewModel.load();
 
     expect(repository.requested, [DateTime(2026, 12, 14, 15)]);
+    expect(viewModel.range, HistoryRange.recent);
     expect(viewModel.summary!.average, 27);
     expect(viewModel.events.single.description, 'Bomba ligou · solo 30%');
     expect(viewModel.error, isNull);
@@ -62,6 +66,14 @@ void main() {
     viewModel.selectMetric(HistoryMetric.solo);
 
     expect(viewModel.summary!.average, 35);
+    expect(repository.requested, hasLength(1));
+  });
+
+  test('24 h inclui as leituras antigas sem buscar de novo', () async {
+    await viewModel.load();
+    viewModel.selectRange(HistoryRange.day);
+
+    expect(viewModel.summary!.average, 28);
     expect(repository.requested, hasLength(1));
   });
 
