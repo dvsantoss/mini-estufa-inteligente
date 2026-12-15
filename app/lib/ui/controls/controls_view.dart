@@ -150,7 +150,9 @@ class ControlsView extends StatelessWidget {
                   trailing: InkSwitch(
                     value: isSafetyOn,
                     onChanged: (on) => controls.send(
-                      on ? GreenhouseCommand.safetyOn : GreenhouseCommand.safetyOff,
+                      on
+                          ? GreenhouseCommand.safetyOn
+                          : GreenhouseCommand.safetyOff,
                     ),
                   ),
                 ),

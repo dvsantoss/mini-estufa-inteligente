@@ -120,9 +120,8 @@ class _Header extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 4),
                   child: Text(
                     'DIÁRIO DE CULTIVO',
-                    style: AppTextStyles.label(
-                      color: AppColors.green,
-                    ).copyWith(fontSize: 12, letterSpacing: 2.9),
+                    style: AppTextStyles.label(color: AppColors.green)
+                        .copyWith(fontSize: 12, letterSpacing: 2.9),
                   ),
                 ),
               ],
@@ -151,7 +150,11 @@ class _Header extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(22, 6, 22, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [titleRow, const SizedBox(height: 12), const _Tagline()],
+              children: [
+                titleRow,
+                const SizedBox(height: 12),
+                const _Tagline(),
+              ],
             ),
           ),
         ],
@@ -535,7 +538,10 @@ class _ReadingMeta extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text('LEITURA', style: AppTextStyles.label().copyWith(letterSpacing: 1.8)),
+          Text(
+            'LEITURA',
+            style: AppTextStyles.label().copyWith(letterSpacing: 1.8),
+          ),
           const SizedBox(height: 2),
           Text(
             formatReadingAge(reading.createdAt, DateTime.now()),
@@ -582,11 +588,7 @@ class _ZoneBar extends StatelessWidget {
       height: 16,
       width: double.infinity,
       child: CustomPaint(
-        painter: _ZoneBarPainter(
-          value: value,
-          zone: zone,
-          scaleMax: scaleMax,
-        ),
+        painter: _ZoneBarPainter(value: value, zone: zone, scaleMax: scaleMax),
       ),
     );
   }
@@ -603,8 +605,7 @@ class _ZoneBarPainter extends CustomPainter {
   final SensorZone zone;
   final double scaleMax;
 
-  double _x(double v, double width) =>
-      (v / scaleMax).clamp(0.0, 1.0) * width;
+  double _x(double v, double width) => (v / scaleMax).clamp(0.0, 1.0) * width;
 
   @override
   void paint(Canvas canvas, Size size) {

@@ -33,11 +33,7 @@ void main() {
   });
 
   test('builds the window command row with the angle', () {
-    expect(CommandRepository.toWindowMap(90), {
-      'comando': 'JANELA 90',
-    });
-    expect(CommandRepository.toWindowMap(0), {
-      'comando': 'JANELA 0',
-    });
+    expect(CommandRepository.toWindowMap(90), {'comando': 'JANELA 90'});
+    expect(CommandRepository.toWindowMap(0), {'comando': 'JANELA 0'});
   });
 }
