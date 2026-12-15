@@ -60,6 +60,18 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Fonte do texto corrido; empacotada para o negrito usar o arquivo Bold
+  fonts:
+    - family: CourierPrime
+      fonts:
+        - asset: assets/fonts/courier_prime/CourierPrime-Regular.ttf
+        - asset: assets/fonts/courier_prime/CourierPrime-Bold.ttf
+          weight: 700
+
+  # Logo, títulos e letra manuscrita: o google_fonts usa estes arquivos em vez de baixar
+  assets:
+    - assets/fonts/google/
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

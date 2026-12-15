@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/config/app_theme.dart';
 import '../controls/controls_view.dart';
+import '../core/widgets/dotted_paper.dart';
 import '../greenhouse/greenhouse_view.dart';
 import '../history/history_view.dart';
 import '../settings/settings_view.dart';
@@ -43,14 +44,18 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       // IndexedStack mantém o estado de cada aba ao trocar
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: const [
-          GreenhouseView(),
-          ControlsView(),
-          HistoryView(),
-          SettingsView(),
-        ],
+      body: DottedPaper(
+        color: AppColors.paper,
+        dotColor: AppColors.paperDot,
+        child: IndexedStack(
+          index: _selectedIndex,
+          children: const [
+            GreenhouseView(),
+            ControlsView(),
+            HistoryView(),
+            SettingsView(),
+          ],
+        ),
       ),
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
