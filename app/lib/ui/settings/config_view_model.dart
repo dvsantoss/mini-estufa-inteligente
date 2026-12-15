@@ -9,9 +9,20 @@ class ConfigViewModel extends ChangeNotifier {
 
   final ConfigRepository _configRepository;
 
+  // Passo do slider de temperatura (meio grau)
+  static const temperatureStep = 0.5;
+
   int soilMoistureMin = 35;
   double temperatureMax = 28;
   String profile = 'Personalizado';
+
+  // Última config gravada no banco; o dashboard usa esta, não o rascunho da tela
+  Config saved = Config.fromMap(const {});
+
+  bool get hasChanges =>
+      soilMoistureMin != saved.soilMoistureMin ||
+      temperatureMax != saved.temperatureMax ||
+      profile != saved.profile;
 
   bool isLoading = true;
   bool isSaving = false;
@@ -25,6 +36,7 @@ class ConfigViewModel extends ChangeNotifier {
     try {
       final config = await _configRepository.fetch();
       if (config != null) {
+        saved = config;
         soilMoistureMin = config.soilMoistureMin;
         temperatureMax = config.temperatureMax;
         profile = config.profile;
@@ -45,7 +57,7 @@ class ConfigViewModel extends ChangeNotifier {
   }
 
   void setTemperatureMax(double value) {
-    temperatureMax = value;
+    temperatureMax = (value / temperatureStep).round() * temperatureStep;
     profile = _profileFor();
     notifyListeners();
   }
@@ -73,21 +85,25 @@ class ConfigViewModel extends ChangeNotifier {
     return 'Personalizado';
   }
 
-  Future<void> save() async {
+  // Devolve se gravou, para a tela só mandar AUTO depois de salvar
+  Future<bool> save() async {
     isSaving = true;
     lastError = null;
     notifyListeners();
 
+    final draft = Config(
+      soilMoistureMin: soilMoistureMin,
+      temperatureMax: temperatureMax,
+      profile: profile,
+    );
+
     try {
-      await _configRepository.save(
-        Config(
-          soilMoistureMin: soilMoistureMin,
-          temperatureMax: temperatureMax,
-          profile: profile,
-        ),
-      );
+      await _configRepository.save(draft);
+      saved = draft;
+      return true;
     } catch (_) {
       lastError = 'Não foi possível salvar os limites.';
+      return false;
     } finally {
       isSaving = false;
       notifyListeners();
