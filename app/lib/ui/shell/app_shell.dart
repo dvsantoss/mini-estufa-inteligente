@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/config/app_theme.dart';
 import '../controls/controls_view.dart';
 import '../core/widgets/dotted_paper.dart';
 import '../greenhouse/greenhouse_view.dart';
 import '../history/history_view.dart';
+import '../history/history_view_model.dart';
 import '../settings/settings_view.dart';
 
 class AppShell extends StatefulWidget {
@@ -16,6 +18,8 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
+
+  static const _historyIndex = 2;
 
   static const _destinations = [
     NavigationDestination(
@@ -63,8 +67,12 @@ class _AppShellState extends State<AppShell> {
         ),
         child: NavigationBar(
           selectedIndex: _selectedIndex,
-          onDestinationSelected: (index) =>
-              setState(() => _selectedIndex = index),
+          onDestinationSelected: (index) {
+            setState(() => _selectedIndex = index);
+            if (index == _historyIndex) {
+              context.read<HistoryViewModel>().loadIfStale();
+            }
+          },
           destinations: _destinations,
         ),
       ),

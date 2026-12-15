@@ -11,6 +11,8 @@ import 'package:estufa/domain/models/reading.dart';
 import 'package:estufa/ui/controls/controls_view.dart';
 import 'package:estufa/ui/controls/controls_view_model.dart';
 import 'package:estufa/ui/greenhouse/dashboard_view_model.dart';
+import 'package:estufa/ui/history/history_view.dart';
+import 'package:estufa/ui/history/history_view_model.dart';
 import 'package:estufa/ui/settings/config_view_model.dart';
 import 'package:estufa/ui/settings/settings_view.dart';
 import 'package:estufa/ui/shell/app_shell.dart';
@@ -26,6 +28,20 @@ class _FakeReadingRepository implements ReadingRepository {
 
   @override
   Stream<Reading?> watchLatest() => Stream.value(reading);
+
+  // Leitura atual e uma de 5 min antes com a bomba ainda desligada
+  @override
+  Future<List<Reading>> fetchSince(DateTime since) async => [
+    Reading.fromMap({
+      'created_at': reading.createdAt!
+          .subtract(const Duration(minutes: 5))
+          .toIso8601String(),
+      'temperatura': 24.1,
+      'umidadeSolo': 34,
+      'bomba': false,
+    }),
+    reading,
+  ];
 }
 
 class _FakeCommandRepository implements CommandRepository {
@@ -82,13 +98,14 @@ Future<_FakeCommandRepository> _pumpApp(
   addTearDown(tester.view.reset);
 
   final commands = _FakeCommandRepository();
+  final readings = _FakeReadingRepository(reading);
   await tester.pumpWidget(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (_) =>
-              DashboardViewModel(_FakeReadingRepository(reading))..start(),
+          create: (_) => DashboardViewModel(readings)..start(),
         ),
+        ChangeNotifierProvider(create: (_) => HistoryViewModel(readings)),
         ChangeNotifierProvider(
           create: (_) => ControlsViewModel(commands)..start(),
         ),
@@ -173,6 +190,26 @@ void main() {
     await tester.tap(find.text('SALVAR'));
     await tester.pumpAndSettle();
     expect(commands.sent.last, 'AUTO');
+
+    await _unmount(tester);
+  });
+
+  testWidgets('Histórico carrega ao abrir a aba e troca a métrica', (
+    tester,
+  ) async {
+    await _pumpApp(tester, _reading(age: const Duration(seconds: 3)));
+
+    await tester.tap(find.text('Histórico'));
+    await tester.pumpAndSettle();
+    expect(find.text('MÉDIA'), findsOneWidget);
+    expect(find.text('24,7 °C'), findsOneWidget);
+
+    await tester.tap(find.text('SOLO'));
+    await tester.pump();
+    expect(find.text('34% – 42%'), findsOneWidget);
+
+    await _scrollTo(tester, HistoryView, find.text('Bomba ligou · solo 42%'));
+    expect(find.text('Bomba ligou · solo 42%'), findsOneWidget);
 
     await _unmount(tester);
   });

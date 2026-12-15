@@ -11,6 +11,7 @@ import '../../data/services/reading_service.dart';
 import '../../data/services/speech_service.dart';
 import '../../ui/controls/controls_view_model.dart';
 import '../../ui/greenhouse/dashboard_view_model.dart';
+import '../../ui/history/history_view_model.dart';
 import '../../ui/settings/config_view_model.dart';
 
 class AppDependencies extends StatelessWidget {
@@ -51,6 +52,11 @@ class AppDependencies extends StatelessWidget {
         ChangeNotifierProvider<ControlsViewModel>(
           create: (context) =>
               ControlsViewModel(context.read<CommandRepository>())..start(),
+        ),
+        // Carrega ao abrir a aba Histórico (AppShell), não na abertura do app
+        ChangeNotifierProvider<HistoryViewModel>(
+          create: (context) =>
+              HistoryViewModel(context.read<ReadingRepository>()),
         ),
         ChangeNotifierProvider<ConfigViewModel>(
           create: (context) => ConfigViewModel(context.read<ConfigRepository>())

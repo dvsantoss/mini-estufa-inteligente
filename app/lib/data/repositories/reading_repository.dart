@@ -9,4 +9,9 @@ class ReadingRepository {
   Stream<Reading?> watchLatest() => _service.watchLatest().map(
     (rows) => rows.isEmpty ? null : Reading.fromMap(rows.first),
   );
+
+  Future<List<Reading>> fetchSince(DateTime since) async {
+    final rows = await _service.fetchSince(since);
+    return rows.map(Reading.fromMap).toList();
+  }
 }
