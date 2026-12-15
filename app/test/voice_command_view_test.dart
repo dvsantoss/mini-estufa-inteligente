@@ -54,6 +54,9 @@ class _FakeReadingRepository implements ReadingRepository {
   @override
   Stream<Reading?> watchLatest() =>
       Stream.value(Reading.fromMap({'modo': 'AUTO'}));
+
+  @override
+  Future<List<Reading>> fetchSince(DateTime since) async => const [];
 }
 
 void main() {
