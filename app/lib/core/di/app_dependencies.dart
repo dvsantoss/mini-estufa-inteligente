@@ -6,6 +6,7 @@ import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/command_repository.dart';
 import '../../data/repositories/config_repository.dart';
 import '../../data/repositories/reading_repository.dart';
+import '../../data/repositories/speech_repository.dart';
 import '../../data/services/auth_service.dart';
 import '../../data/services/command_service.dart';
 import '../../data/services/config_service.dart';
@@ -51,6 +52,9 @@ class AppDependencies extends StatelessWidget {
           create: (context) => ConfigRepository(context.read<ConfigService>()),
         ),
         Provider<SpeechService>(create: (_) => SpeechService()),
+        Provider<SpeechRepository>(
+          create: (context) => SpeechRepository(context.read<SpeechService>()),
+        ),
         ChangeNotifierProvider<SessionViewModel>(
           create: (context) =>
               SessionViewModel(context.read<AuthRepository>())..start(),

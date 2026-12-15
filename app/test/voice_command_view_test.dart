@@ -1,18 +1,17 @@
 import 'package:estufa/core/config/app_theme.dart';
 import 'package:estufa/data/repositories/command_repository.dart';
 import 'package:estufa/data/repositories/reading_repository.dart';
-import 'package:estufa/data/services/speech_service.dart';
+import 'package:estufa/data/repositories/speech_repository.dart';
 import 'package:estufa/domain/models/command_entry.dart';
 import 'package:estufa/domain/models/greenhouse_command.dart';
 import 'package:estufa/domain/models/reading.dart';
-import 'package:estufa/ui/greenhouse/dashboard_view_model.dart';
 import 'package:estufa/ui/voice/voice_command_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart' show GoogleFonts;
 import 'package:provider/provider.dart';
 
-class _FakeSpeechService implements SpeechService {
+class _FakeSpeechRepository implements SpeechRepository {
   void Function(String words, bool isFinal)? onResult;
   void Function()? onStopped;
 
@@ -52,8 +51,10 @@ class _FakeCommandRepository implements CommandRepository {
 
 class _FakeReadingRepository implements ReadingRepository {
   @override
-  Stream<Reading?> watchLatest() =>
-      Stream.value(Reading.fromMap({'modo': 'AUTO'}));
+  final Reading? latest = Reading.fromMap({'modo': 'AUTO'});
+
+  @override
+  Stream<Reading?> watchLatest() => Stream.value(latest);
 
   @override
   Future<List<Reading>> fetchSince(DateTime since) async => const [];
@@ -62,7 +63,7 @@ class _FakeReadingRepository implements ReadingRepository {
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  Future<(_FakeSpeechService, _FakeCommandRepository)> openVoice(
+  Future<(_FakeSpeechRepository, _FakeCommandRepository)> openVoice(
     WidgetTester tester,
   ) async {
     // Celular pequeno (360 x 780 dp) para pegar overflow
@@ -70,18 +71,15 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
-    final speech = _FakeSpeechService();
+    final speech = _FakeSpeechRepository();
     final commands = _FakeCommandRepository();
 
     await tester.pumpWidget(
       MultiProvider(
         providers: [
-          Provider<SpeechService>.value(value: speech),
+          Provider<SpeechRepository>.value(value: speech),
           Provider<CommandRepository>.value(value: commands),
-          ChangeNotifierProvider(
-            create: (_) =>
-                DashboardViewModel(_FakeReadingRepository())..start(),
-          ),
+          Provider<ReadingRepository>.value(value: _FakeReadingRepository()),
         ],
         child: MaterialApp(
           theme: AppTheme.light,
@@ -125,7 +123,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('abrir'), findsOneWidget);
 
-    // Desmonta para cancelar o timer de 1 s do dashboard
     await tester.pumpWidget(const SizedBox());
   });
 
