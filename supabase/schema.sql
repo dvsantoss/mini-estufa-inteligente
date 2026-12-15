@@ -74,4 +74,10 @@ begin
   ) then
     alter publication supabase_realtime add table leituras;
   end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'comandos'
+  ) then
+    alter publication supabase_realtime add table comandos;
+  end if;
 end $$;

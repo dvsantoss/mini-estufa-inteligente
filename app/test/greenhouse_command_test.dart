@@ -17,12 +17,27 @@ void main() {
       GreenhouseCommand.pumpOff: 'BOMBA OFF',
       GreenhouseCommand.ventilationOn: 'VENT ON',
       GreenhouseCommand.ventilationOff: 'VENT OFF',
+      GreenhouseCommand.status: 'STATUS',
+      GreenhouseCommand.irrigate: 'IRRIGAR',
+      GreenhouseCommand.ventMaxOn: 'VENTMAX ON',
+      GreenhouseCommand.ventMaxOff: 'VENTMAX OFF',
+      GreenhouseCommand.ecoOn: 'ECO ON',
+      GreenhouseCommand.ecoOff: 'ECO OFF',
     });
   });
 
   test('builds the row inserted into comandos', () {
     expect(CommandRepository.toMap(GreenhouseCommand.pumpOn), {
       'comando': 'BOMBA ON',
+    });
+  });
+
+  test('builds the window command row with the angle', () {
+    expect(CommandRepository.toWindowMap(90), {
+      'comando': 'JANELA 90',
+    });
+    expect(CommandRepository.toWindowMap(0), {
+      'comando': 'JANELA 0',
     });
   });
 }

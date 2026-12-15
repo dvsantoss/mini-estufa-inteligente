@@ -13,6 +13,19 @@ abstract final class AppColors {
   static const switchOff = Color(0xFFE0D4BF);
   static const navigationBar = Color(0xFFEBE2D1);
   static const navigationBorder = Color(0xFFD8CCB6);
+  static const inkSoft = Color(0xFF4A463F);
+  static const paperDot = Color(0xFFDCD1BD);
+  static const cardDot = Color(0xFFE6DCCB);
+  static const rowDivider = Color(0xFFE6DCCB);
+  static const dashed = Color(0xFFB9AB92);
+  static const note = Color(0xFFFBF8F1);
+  static const pinkSoft = Color(0xFFF2A3C3);
+  static const chip = Color(0xFFF3ECDF);
+  static const chipBorder = Color(0xFFD3C6B0);
+  // Abas de pasta inativas do dashboard
+  static const tabSand = Color(0xFFE2D2B5);
+  static const tabPink = Color(0xFFF2C6D3);
+  static const tabSage = Color(0xFFD6DFC7);
 }
 
 abstract final class AppTextStyles {
@@ -38,11 +51,18 @@ abstract final class AppTextStyles {
         ],
       );
 
+  // Títulos menores sem sombra (ex.: "Última leitura há 3 min")
+  static TextStyle title({double fontSize = 24}) => GoogleFonts.archivoBlack(
+    fontSize: fontSize,
+    height: 1.1,
+    color: AppColors.ink,
+  );
+
   static TextStyle handwritten({double fontSize = 21}) => GoogleFonts.caveat(
     fontSize: fontSize,
     height: 1.15,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF4A463F),
+    color: AppColors.inkSoft,
   );
 
   // Rótulos em CAIXA ALTA com espaçamento largo
@@ -68,6 +88,8 @@ abstract final class AppTheme {
       outline: AppColors.border,
       outlineVariant: AppColors.border,
     ),
+    // Texto corrido em máquina de escrever, como no design (asset no pubspec)
+    fontFamily: 'CourierPrime',
     scaffoldBackgroundColor: AppColors.paper,
     dividerColor: AppColors.border,
     navigationBarTheme: NavigationBarThemeData(

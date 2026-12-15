@@ -67,6 +67,28 @@ O app Flutter fica em `app/` e lê as credenciais do Supabase de um `env.json`, 
 
 Sem o `--dart-define-from-file`, o app fica sem URL/chave e não consegue falar com o banco.
 
+## Simulando a placa (sem o ESP32)
+
+`tools/simulador_esp32.dart` faz o papel do ESP32 no Supabase: grava em `leituras` a cada 10 s (30 s em ECO), executa os comandos de `comandos` a cada 2 s e lê a `config` a cada 15 s, com a mesma lógica do firmware. Usa o `app/env.json`. Rode da raiz do repositório:
+
+```bash
+dart run tools/simulador_esp32.dart                    # cenário normal
+dart run tools/simulador_esp32.dart --cenario quente   # passa de 28 °C e liga a ventilação
+dart run tools/simulador_esp32.dart --cenario seco     # solo seca rápido e liga a bomba
+dart run tools/simulador_esp32.dart --sem-envio        # só no terminal, sem tocar no banco
+```
+
+No terminal dá para digitar os mesmos comandos do Monitor Serial (`MANUAL`, `BOMBA ON`...) e os de simulação:
+
+| Comando | Efeito |
+| --- | --- |
+| `SIM QUENTE` / `SIM SECO` / `SIM NORMAL` | troca o cenário sem reiniciar |
+| `SIM FALHA DHT` / `SIM FALHA SOLO` | envia o alerta de falha do sensor |
+| `SIM SENSORES OK` | volta os sensores ao normal |
+| `SIM PAUSA` / `SIM VOLTA` | corta e devolve o "Wi-Fi" (o app mostra SEM SINAL) |
+
+Não rode o simulador com a placa ligada no mesmo banco: os dois gravariam leituras e disputariam os comandos.
+
 ## Comandos do firmware
 
 Envie os comandos pelo Monitor Serial (com terminação de linha) ou pela coluna `comando` da tabela `comandos`. O ESP32 lê a mesma sintaxe nos dois lugares.

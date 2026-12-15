@@ -9,6 +9,10 @@ abstract final class ReadingContract {
   static const pumpColumn = 'bomba';
   static const coolerColumn = 'cooler';
   static const windowColumn = 'janela';
+  static const windowAngleColumn = 'anguloJanela';
+  static const quickIrrigationColumn = 'irrigacaoRapida';
+  static const maxVentilationColumn = 'ventilacaoMaxima';
+  static const ecoModeColumn = 'modoEconomico';
   static const modeColumn = 'modo';
   static const safetyColumn = 'seguranca';
   static const alertColumn = 'alerta';
