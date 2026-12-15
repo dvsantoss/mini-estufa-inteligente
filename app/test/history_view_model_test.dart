@@ -1,10 +1,12 @@
+import 'package:estufa/data/repositories/config_repository.dart';
 import 'package:estufa/data/repositories/reading_repository.dart';
+import 'package:estufa/domain/models/config.dart';
+import 'package:estufa/domain/models/failures.dart';
 import 'package:estufa/domain/models/reading.dart';
 import 'package:estufa/ui/history/history_metric.dart';
 import 'package:estufa/ui/history/history_range.dart';
 import 'package:estufa/ui/history/history_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _FakeReadingRepository implements ReadingRepository {
   _FakeReadingRepository(this.readings);
@@ -12,6 +14,9 @@ class _FakeReadingRepository implements ReadingRepository {
   final List<Reading> readings;
   final requested = <DateTime>[];
   Object? failure;
+
+  @override
+  Reading? get latest => null;
 
   @override
   Stream<Reading?> watchLatest() => const Stream.empty();
@@ -22,6 +27,23 @@ class _FakeReadingRepository implements ReadingRepository {
     if (failure case final failure?) throw failure;
     return readings;
   }
+}
+
+class _FakeConfigRepository implements ConfigRepository {
+  static const config = Config(
+    soilMoistureMin: 50,
+    temperatureMax: 30,
+    profile: 'Mudas',
+  );
+
+  @override
+  Stream<Config> watchSaved() => Stream.value(config);
+
+  @override
+  Future<Config?> fetch() async => config;
+
+  @override
+  Future<void> save(Config config) async {}
 }
 
 Reading _reading(
@@ -48,7 +70,11 @@ void main() {
       _reading(30, temperature: 26, soil: 40),
       _reading(35, temperature: 28, soil: 30),
     ]);
-    viewModel = HistoryViewModel(repository, clock: () => now);
+    viewModel = HistoryViewModel(
+      repository,
+      _FakeConfigRepository(),
+      clock: () => now,
+    );
   });
 
   test('busca as 24 h e começa no gráfico recente', () async {
@@ -88,12 +114,20 @@ void main() {
     expect(repository.requested, hasLength(2));
   });
 
-  test('erro do Supabase vira mensagem em pt-br', () async {
-    repository.failure = const PostgrestException(message: 'timeout');
+  test('falha do banco vira mensagem em pt-br', () async {
+    repository.failure = const DataFailure('timeout');
     await viewModel.load();
 
     expect(viewModel.error, 'Não foi possível carregar o histórico: timeout');
     expect(viewModel.isLoading, isFalse);
     expect(viewModel.hasData, isFalse);
+  });
+
+  test('pega os limites gravados no repositório de config', () async {
+    viewModel.start();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(viewModel.config.profile, 'Mudas');
+    viewModel.dispose();
   });
 }

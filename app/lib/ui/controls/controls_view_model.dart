@@ -3,13 +3,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../data/repositories/command_repository.dart';
+import '../../data/repositories/reading_repository.dart';
 import '../../domain/models/command_entry.dart';
 import '../../domain/models/greenhouse_command.dart';
+import '../core/latest_reading_state.dart';
 
-class ControlsViewModel extends ChangeNotifier {
-  ControlsViewModel(this._commandRepository);
+class ControlsViewModel extends ChangeNotifier with LatestReadingState {
+  ControlsViewModel(this._commandRepository, this._readingRepository);
 
   final CommandRepository _commandRepository;
+  final ReadingRepository _readingRepository;
   StreamSubscription<List<CommandEntry>>? _subscription;
 
   List<CommandEntry> commands = [];
@@ -17,6 +20,7 @@ class ControlsViewModel extends ChangeNotifier {
   String? lastError;
 
   void start() {
+    watchReadings(_readingRepository);
     if (_subscription != null) return;
     _subscription = _commandRepository
         .watchRecent(limit: 4)

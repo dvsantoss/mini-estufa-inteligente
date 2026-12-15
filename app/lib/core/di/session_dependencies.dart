@@ -21,21 +21,30 @@ class SessionDependencies extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<DashboardViewModel>(
-          create: (context) =>
-              DashboardViewModel(context.read<ReadingRepository>())..start(),
+          create: (context) => DashboardViewModel(
+            context.read<ReadingRepository>(),
+            context.read<ConfigRepository>(),
+          )..start(),
         ),
         ChangeNotifierProvider<ControlsViewModel>(
-          create: (context) =>
-              ControlsViewModel(context.read<CommandRepository>())..start(),
+          create: (context) => ControlsViewModel(
+            context.read<CommandRepository>(),
+            context.read<ReadingRepository>(),
+          )..start(),
         ),
         // Carrega ao abrir a aba Histórico (AppShell), não na abertura do app
         ChangeNotifierProvider<HistoryViewModel>(
-          create: (context) =>
-              HistoryViewModel(context.read<ReadingRepository>()),
+          create: (context) => HistoryViewModel(
+            context.read<ReadingRepository>(),
+            context.read<ConfigRepository>(),
+          )..start(),
         ),
         ChangeNotifierProvider<ConfigViewModel>(
-          create: (context) =>
-              ConfigViewModel(context.read<ConfigRepository>())..load(),
+          create: (context) => ConfigViewModel(
+            context.read<ConfigRepository>(),
+            context.read<CommandRepository>(),
+            context.read<ReadingRepository>(),
+          )..start(),
         ),
       ],
       child: child,

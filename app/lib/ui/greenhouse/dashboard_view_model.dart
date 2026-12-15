@@ -1,66 +1,33 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../data/repositories/config_repository.dart';
 import '../../data/repositories/reading_repository.dart';
-import '../../domain/models/reading.dart';
-import 'reading_age.dart';
+import '../../domain/models/config.dart';
+import '../core/latest_reading_state.dart';
 
-class DashboardViewModel extends ChangeNotifier {
-  DashboardViewModel(this._repository);
+class DashboardViewModel extends ChangeNotifier with LatestReadingState {
+  DashboardViewModel(this._readingRepository, this._configRepository);
 
-  final ReadingRepository _repository;
-  StreamSubscription<Reading?>? _subscription;
-  Timer? _ticker;
+  final ReadingRepository _readingRepository;
+  final ConfigRepository _configRepository;
+  StreamSubscription<Config>? _configSubscription;
 
-  Reading? reading;
-  bool isLoading = true;
-  String? error;
-
-  /// Estufa sem sinal: última leitura antiga demais.
-  bool get isOffline {
-    final current = reading;
-    if (current == null) return false;
-    return isStale(
-      current.createdAt,
-      DateTime.now(),
-      threshold: offlineThresholdFor(ecoMode: current.ecoMode ?? false),
-    );
-  }
-
-  Duration get sendInterval =>
-      sendIntervalFor(ecoMode: reading?.ecoMode ?? false);
+  // Limites gravados no banco, para as zonas dos sensores
+  Config config = Config.fromMap(const {});
 
   void start() {
-    if (_subscription != null) return;
-
-    _subscription = _repository.watchLatest().listen(
-      (value) {
-        reading = value;
-        isLoading = false;
-        error = null;
-        notifyListeners();
-      },
-      onError: (Object cause) {
-        isLoading = false;
-        error = cause is PostgrestException
-            ? 'Não foi possível carregar as leituras: ${cause.message}'
-            : 'Não foi possível carregar as leituras.';
-        notifyListeners();
-      },
-    );
-
-    // Reavalia "há X s" a cada segundo, mesmo sem leitura nova.
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (reading != null) notifyListeners();
+    watchReadings(_readingRepository);
+    _configSubscription ??= _configRepository.watchSaved().listen((value) {
+      config = value;
+      notifyListeners();
     });
   }
 
   @override
   void dispose() {
-    _subscription?.cancel();
-    _ticker?.cancel();
+    _configSubscription?.cancel();
     super.dispose();
   }
 }

@@ -35,6 +35,9 @@ class _FakeReadingRepository implements ReadingRepository {
   final Reading reading;
 
   @override
+  Reading? get latest => reading;
+
+  @override
   Stream<Reading?> watchLatest() => Stream.value(reading);
 
   // Leitura atual e uma de 5 min antes com a bomba ainda desligada
@@ -69,12 +72,17 @@ class _FakeCommandRepository implements CommandRepository {
 }
 
 class _FakeConfigRepository implements ConfigRepository {
-  @override
-  Future<Config?> fetch() async => const Config(
+  static const _config = Config(
     soilMoistureMin: 45,
     temperatureMax: 28,
     profile: 'Hortaliças',
   );
+
+  @override
+  Stream<Config> watchSaved() => Stream.value(_config);
+
+  @override
+  Future<Config?> fetch() async => _config;
 
   @override
   Future<void> save(Config config) async {}
@@ -115,18 +123,21 @@ Future<_FakeCommandRepository> _pumpApp(
 
   final commands = _FakeCommandRepository();
   final readings = _FakeReadingRepository(reading);
+  final config = _FakeConfigRepository();
   await tester.pumpWidget(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (_) => DashboardViewModel(readings)..start(),
-        ),
-        ChangeNotifierProvider(create: (_) => HistoryViewModel(readings)),
-        ChangeNotifierProvider(
-          create: (_) => ControlsViewModel(commands)..start(),
+          create: (_) => DashboardViewModel(readings, config)..start(),
         ),
         ChangeNotifierProvider(
-          create: (_) => ConfigViewModel(_FakeConfigRepository())..load(),
+          create: (_) => HistoryViewModel(readings, config)..start(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ControlsViewModel(commands, readings)..start(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ConfigViewModel(config, commands, readings)..start(),
         ),
         ChangeNotifierProvider(
           create: (_) => SessionViewModel(
@@ -153,7 +164,7 @@ Future<void> _scrollTo(WidgetTester tester, Type view, Finder item) =>
     );
 
 Future<void> _unmount(WidgetTester tester) async {
-  // Desmonta para cancelar o timer de 1 s do dashboard
+  // Desmonta para cancelar os timers de 1 s da leitura atual
   await tester.pumpWidget(const SizedBox());
 }
 
