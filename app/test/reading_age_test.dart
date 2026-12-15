@@ -60,9 +60,29 @@ void main() {
 
     test('acima do limiar está sem sinal', () {
       expect(
-        isStale(now.subtract(const Duration(seconds: 31)), now),
+        isStale(
+          now.subtract(offlineThreshold + const Duration(seconds: 1)),
+          now,
+        ),
         isTrue,
       );
+    });
+
+    test('em ECO, 40 s sem leitura ainda é normal (envio a cada 30 s)', () {
+      final createdAt = now.subtract(const Duration(seconds: 40));
+      expect(
+        isStale(createdAt, now, threshold: offlineThresholdFor(ecoMode: true)),
+        isFalse,
+      );
+      expect(
+        isStale(createdAt, now, threshold: offlineThresholdFor(ecoMode: false)),
+        isTrue,
+      );
+    });
+
+    test('intervalo de envio acompanha o modo econômico', () {
+      expect(sendIntervalFor(ecoMode: false), const Duration(seconds: 10));
+      expect(sendIntervalFor(ecoMode: true), const Duration(seconds: 30));
     });
 
     test('exatamente no limiar ainda não está sem sinal', () {

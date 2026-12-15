@@ -22,8 +22,15 @@ class DashboardViewModel extends ChangeNotifier {
   bool get isOffline {
     final current = reading;
     if (current == null) return false;
-    return isStale(current.createdAt, DateTime.now());
+    return isStale(
+      current.createdAt,
+      DateTime.now(),
+      threshold: offlineThresholdFor(ecoMode: current.ecoMode ?? false),
+    );
   }
+
+  Duration get sendInterval =>
+      sendIntervalFor(ecoMode: reading?.ecoMode ?? false);
 
   void start() {
     if (_subscription != null) return;

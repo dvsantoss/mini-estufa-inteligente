@@ -26,7 +26,16 @@ String formatReadingAge(DateTime? createdAt, DateTime now) {
 ///
 /// O ESP32 envia a cada 10 s (`INTERVALO_ENVIO`); passou disso, a leitura
 /// mostrada já está velha.
-const offlineThreshold = Duration(seconds: 30);
+const offlineThreshold = Duration(seconds: 35);
+
+// Em ECO o envio cai para 30 s (`INTERVALO_ENVIO_ECO`); 3 envios de folga
+const ecoOfflineThreshold = Duration(seconds: 90);
+
+Duration sendIntervalFor({required bool ecoMode}) =>
+    Duration(seconds: ecoMode ? 30 : 10);
+
+Duration offlineThresholdFor({required bool ecoMode}) =>
+    ecoMode ? ecoOfflineThreshold : offlineThreshold;
 
 /// Verdadeiro quando não há leitura ou a última é mais antiga que [threshold].
 bool isStale(
