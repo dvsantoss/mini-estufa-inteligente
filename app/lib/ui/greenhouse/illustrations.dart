@@ -155,15 +155,15 @@ class _FlowerBranchPainter extends CustomPainter {
     for (final (center, rx, ry, angle) in leaves) {
       final transform = Matrix4.translationValues(center.dx, center.dy, 0)
         ..multiply(Matrix4.rotationZ(_radians(angle)));
-      final leaf = (Path()
-            ..addOval(
-              Rect.fromCenter(
-                center: Offset.zero,
-                width: rx * 2,
-                height: ry * 2,
-              ),
-            ))
-          .transform(transform.storage);
+      final leaf =
+          (Path()..addOval(
+                Rect.fromCenter(
+                  center: Offset.zero,
+                  width: rx * 2,
+                  height: ry * 2,
+                ),
+              ))
+              .transform(transform.storage);
       _hatch(canvas, leaf, angle: 45, spacing: 3, width: 1.2);
       canvas.drawPath(leaf, _stroke(AppColors.green, 1.4));
     }

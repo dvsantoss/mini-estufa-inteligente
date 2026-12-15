@@ -18,16 +18,18 @@ class ControlsViewModel extends ChangeNotifier {
 
   void start() {
     if (_subscription != null) return;
-    _subscription = _commandRepository.watchRecent(limit: 4).listen(
-      (rows) {
-        commands = rows;
-        notifyListeners();
-      },
-      onError: (Object _) {
-        // Falha ao carregar a fila não bloqueia o envio de comandos.
-        notifyListeners();
-      },
-    );
+    _subscription = _commandRepository
+        .watchRecent(limit: 4)
+        .listen(
+          (rows) {
+            commands = rows;
+            notifyListeners();
+          },
+          onError: (Object _) {
+            // Falha ao carregar a fila não bloqueia o envio de comandos.
+            notifyListeners();
+          },
+        );
   }
 
   Future<void> send(GreenhouseCommand command) =>

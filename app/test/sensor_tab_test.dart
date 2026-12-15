@@ -63,19 +63,23 @@ void main() {
         ['Bomba ligada', 'Segurança off', 'Sem tempo máximo'],
       );
       expect(
-        SensorTab.ar.rows(
-          reading,
-          succulents,
-          sendInterval: const Duration(seconds: 30),
-        ).first,
+        SensorTab.ar
+            .rows(
+              reading,
+              succulents,
+              sendInterval: const Duration(seconds: 30),
+            )
+            .first,
         'Leitura a cada 30 s',
       );
       expect(
-        SensorTab.luz.rows(
-          reading,
-          succulents,
-          sendInterval: const Duration(seconds: 10),
-        ).first,
+        SensorTab.luz
+            .rows(
+              reading,
+              succulents,
+              sendInterval: const Duration(seconds: 10),
+            )
+            .first,
         'Pouca luz',
       );
     });

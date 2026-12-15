@@ -52,10 +52,7 @@ void main() {
     });
 
     test('leitura recente não está sem sinal', () {
-      expect(
-        isStale(now.subtract(const Duration(seconds: 10)), now),
-        isFalse,
-      );
+      expect(isStale(now.subtract(const Duration(seconds: 10)), now), isFalse);
     });
 
     test('acima do limiar está sem sinal', () {
@@ -86,10 +83,7 @@ void main() {
     });
 
     test('exatamente no limiar ainda não está sem sinal', () {
-      expect(
-        isStale(now.subtract(offlineThreshold), now),
-        isFalse,
-      );
+      expect(isStale(now.subtract(offlineThreshold), now), isFalse);
     });
 
     test('respeita um limiar customizado', () {
