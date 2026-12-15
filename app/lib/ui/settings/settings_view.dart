@@ -7,6 +7,7 @@ import '../../core/config/app_theme.dart';
 import '../../domain/models/config.dart';
 import '../../domain/models/greenhouse_command.dart';
 import '../../domain/models/growth_profile.dart';
+import '../auth/session_view_model.dart';
 import '../controls/controls_view_model.dart';
 import '../core/format.dart';
 import '../core/widgets/card_row.dart';
@@ -39,9 +40,10 @@ class SettingsView extends StatelessWidget {
     final dashboard = context.watch<DashboardViewModel>();
     final controls = context.watch<ControlsViewModel>();
     final config = context.watch<ConfigViewModel>();
+    final session = context.watch<SessionViewModel>();
     final reading = dashboard.reading;
 
-    final error = controls.lastError ?? config.lastError;
+    final error = controls.lastError ?? config.lastError ?? session.lastError;
     final isEco = reading?.ecoMode ?? false;
     final isMaxVentilation = reading?.maxVentilation ?? false;
     final isIrrigating = reading?.quickIrrigation ?? false;
@@ -89,7 +91,8 @@ class SettingsView extends StatelessWidget {
                 ),
                 CardRow(
                   name: 'Modo econômico',
-                  subtitle: 'envia a cada 30 s e suspende irrigação não crítica',
+                  subtitle:
+                      'envia a cada 30 s e suspende irrigação não crítica',
                   trailing: InkSwitch(
                     value: isEco,
                     onChanged: (on) => controls.send(
@@ -145,6 +148,49 @@ class SettingsView extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 20),
+          const SectionLabel('Conta'),
+          const SizedBox(height: 14),
+          _Account(session: session),
+        ],
+      ),
+    );
+  }
+}
+
+class _Account extends StatelessWidget {
+  const _Account({required this.session});
+
+  final SessionViewModel session;
+
+  @override
+  Widget build(BuildContext context) {
+    return PaperCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Logado como', style: TextStyle(fontSize: 15)),
+                const SizedBox(height: 2),
+                Text(
+                  session.user?.email ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          InkOutlineButton(
+            label: session.isSigningOut ? 'SAINDO…' : 'SAIR',
+            onTap: session.isSigningOut ? null : session.signOut,
           ),
         ],
       ),
@@ -333,7 +379,10 @@ class _LimitSlider extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             Text(display, style: const TextStyle(fontSize: 15)),

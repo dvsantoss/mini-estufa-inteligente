@@ -72,6 +72,7 @@ flutter:
   # Logo, títulos e letra manuscrita: o google_fonts usa estes arquivos em vez de baixar
   assets:
     - assets/fonts/google/
+    - assets/images/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

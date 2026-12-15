@@ -1,13 +1,19 @@
 import 'dart:async';
 
+import 'package:estufa/app.dart';
 import 'package:estufa/core/config/app_theme.dart';
+import 'package:estufa/data/repositories/auth_repository.dart';
 import 'package:estufa/data/repositories/command_repository.dart';
 import 'package:estufa/data/repositories/config_repository.dart';
 import 'package:estufa/data/repositories/reading_repository.dart';
+import 'package:estufa/domain/models/auth_change.dart';
 import 'package:estufa/domain/models/command_entry.dart';
 import 'package:estufa/domain/models/config.dart';
 import 'package:estufa/domain/models/greenhouse_command.dart';
 import 'package:estufa/domain/models/reading.dart';
+import 'package:estufa/ui/auth/login_view.dart';
+import 'package:estufa/ui/auth/new_password_view.dart';
+import 'package:estufa/ui/auth/session_view_model.dart';
 import 'package:estufa/ui/controls/controls_view.dart';
 import 'package:estufa/ui/controls/controls_view_model.dart';
 import 'package:estufa/ui/greenhouse/dashboard_view_model.dart';
@@ -20,6 +26,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart' show GoogleFonts;
 import 'package:provider/provider.dart';
+
+import 'fake_auth_repository.dart';
 
 class _FakeReadingRepository implements ReadingRepository {
   _FakeReadingRepository(this.reading);
@@ -62,8 +70,11 @@ class _FakeCommandRepository implements CommandRepository {
 
 class _FakeConfigRepository implements ConfigRepository {
   @override
-  Future<Config?> fetch() async =>
-      const Config(soilMoistureMin: 45, temperatureMax: 28, profile: 'Hortaliças');
+  Future<Config?> fetch() async => const Config(
+    soilMoistureMin: 45,
+    temperatureMax: 28,
+    profile: 'Hortaliças',
+  );
 
   @override
   Future<void> save(Config config) async {}
@@ -88,14 +99,19 @@ Reading _reading({required Duration age, String mode = 'MANUAL'}) =>
       'alerta': 'falha_dht',
     });
 
-Future<_FakeCommandRepository> _pumpApp(
-  WidgetTester tester,
-  Reading reading,
-) async {
-  // Celular pequeno (360 x 780 dp) para pegar overflow
+// Celular pequeno (360 x 780 dp) para pegar overflow
+void _smallPhone(WidgetTester tester) {
   tester.view.physicalSize = const Size(1080, 2340);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
+}
+
+Future<_FakeCommandRepository> _pumpApp(
+  WidgetTester tester,
+  Reading reading, {
+  FakeAuthRepository? auth,
+}) async {
+  _smallPhone(tester);
 
   final commands = _FakeCommandRepository();
   final readings = _FakeReadingRepository(reading);
@@ -111,6 +127,11 @@ Future<_FakeCommandRepository> _pumpApp(
         ),
         ChangeNotifierProvider(
           create: (_) => ConfigViewModel(_FakeConfigRepository())..load(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => SessionViewModel(
+            auth ?? FakeAuthRepository(currentUser: testUser),
+          )..start(),
         ),
       ],
       child: MaterialApp(theme: AppTheme.light, home: const AppShell()),
@@ -190,6 +211,128 @@ void main() {
     await tester.tap(find.text('SALVAR'));
     await tester.pumpAndSettle();
     expect(commands.sent.last, 'AUTO');
+
+    await _unmount(tester);
+  });
+
+  testWidgets('Ajustes mostra a conta e sai', (tester) async {
+    final auth = FakeAuthRepository(currentUser: testUser);
+    await _pumpApp(
+      tester,
+      _reading(age: const Duration(seconds: 3)),
+      auth: auth,
+    );
+
+    await tester.tap(find.text('Ajustes'));
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, SettingsView, find.text('SAIR'));
+    expect(find.text('davi@email.com'), findsOneWidget);
+
+    await tester.tap(find.text('SAIR'));
+    await tester.pump();
+    expect(auth.calls, ['signOut']);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('App troca login e abas conforme a sessão', (tester) async {
+    _smallPhone(tester);
+    final auth = FakeAuthRepository();
+    final readings = _FakeReadingRepository(
+      _reading(age: const Duration(seconds: 3)),
+    );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<AuthRepository>.value(value: auth),
+          Provider<ReadingRepository>.value(value: readings),
+          Provider<CommandRepository>.value(value: _FakeCommandRepository()),
+          Provider<ConfigRepository>.value(value: _FakeConfigRepository()),
+          ChangeNotifierProvider(
+            create: (_) => SessionViewModel(auth)..start(),
+          ),
+        ],
+        child: const App(),
+      ),
+    );
+    expect(find.byType(LoginView), findsOneWidget);
+    expect(find.text('CONTINUAR COM GOOGLE'), findsOneWidget);
+
+    // Formulário de e-mail no bottom sheet
+    await tester.tap(find.text('ENTRAR COM E-MAIL'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'davi@email.com');
+    await tester.enterText(find.byType(TextField).at(1), '123456');
+    await tester.pump();
+    await tester.tap(find.text('ENTRAR'));
+    await tester.pump();
+    expect(auth.calls, ['signIn davi@email.com']);
+
+    // A sessão nasce pelo stream e o app aparece no lugar do login
+    auth.emit(testUser);
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginView), findsNothing);
+    expect(find.byType(AppShell), findsOneWidget);
+
+    auth.emit(null);
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginView), findsOneWidget);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('Esqueci a senha envia o link e o link pede senha nova', (
+    tester,
+  ) async {
+    _smallPhone(tester);
+    final auth = FakeAuthRepository();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<AuthRepository>.value(value: auth),
+          Provider<ReadingRepository>.value(
+            value: _FakeReadingRepository(
+              _reading(age: const Duration(seconds: 3)),
+            ),
+          ),
+          Provider<CommandRepository>.value(value: _FakeCommandRepository()),
+          Provider<ConfigRepository>.value(value: _FakeConfigRepository()),
+          ChangeNotifierProvider(
+            create: (_) => SessionViewModel(auth)..start(),
+          ),
+        ],
+        child: const App(),
+      ),
+    );
+
+    await tester.tap(find.text('ENTRAR COM E-MAIL'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('esqueci a senha'));
+    await tester.pumpAndSettle();
+    expect(find.text('Esqueci a senha'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'davi@email.com');
+    await tester.pump();
+    await tester.tap(find.text('ENVIAR LINK'));
+    await tester.pumpAndSettle();
+    expect(auth.calls, ['resetPassword davi@email.com']);
+    expect(find.textContaining('enviamos um link'), findsOneWidget);
+
+    // O link do e-mail abre o app logado, mas na tela de senha nova
+    auth.emit(testUser, kind: AuthChangeKind.passwordRecovery);
+    await tester.pumpAndSettle();
+    expect(find.byType(NewPasswordView), findsOneWidget);
+    expect(find.byType(AppShell), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'nova123');
+    await tester.pump();
+    await tester.tap(find.text('SALVAR SENHA'));
+    await tester.pumpAndSettle();
+    expect(auth.calls.last, 'updatePassword');
+    expect(find.byType(NewPasswordView), findsNothing);
+    expect(find.byType(AppShell), findsOneWidget);
 
     await _unmount(tester);
   });

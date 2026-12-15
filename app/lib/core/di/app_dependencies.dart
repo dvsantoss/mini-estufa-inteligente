@@ -2,18 +2,19 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/command_repository.dart';
 import '../../data/repositories/config_repository.dart';
 import '../../data/repositories/reading_repository.dart';
+import '../../data/services/auth_service.dart';
 import '../../data/services/command_service.dart';
 import '../../data/services/config_service.dart';
 import '../../data/services/reading_service.dart';
 import '../../data/services/speech_service.dart';
-import '../../ui/controls/controls_view_model.dart';
-import '../../ui/greenhouse/dashboard_view_model.dart';
-import '../../ui/history/history_view_model.dart';
-import '../../ui/settings/config_view_model.dart';
+import '../../ui/auth/session_view_model.dart';
 
+/// Dependências que vivem o app inteiro; as das telas logadas ficam em
+/// `SessionDependencies`.
 class AppDependencies extends StatelessWidget {
   const AppDependencies({super.key, required this.child});
 
@@ -23,6 +24,12 @@ class AppDependencies extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        Provider<AuthService>(
+          create: (_) => AuthService(Supabase.instance.client),
+        ),
+        Provider<AuthRepository>(
+          create: (context) => AuthRepository(context.read<AuthService>()),
+        ),
         Provider<ReadingService>(
           create: (_) => ReadingService(Supabase.instance.client),
         ),
@@ -41,26 +48,12 @@ class AppDependencies extends StatelessWidget {
           create: (_) => ConfigService(Supabase.instance.client),
         ),
         Provider<ConfigRepository>(
-          create: (context) =>
-              ConfigRepository(context.read<ConfigService>()),
+          create: (context) => ConfigRepository(context.read<ConfigService>()),
         ),
         Provider<SpeechService>(create: (_) => SpeechService()),
-        ChangeNotifierProvider<DashboardViewModel>(
+        ChangeNotifierProvider<SessionViewModel>(
           create: (context) =>
-              DashboardViewModel(context.read<ReadingRepository>())..start(),
-        ),
-        ChangeNotifierProvider<ControlsViewModel>(
-          create: (context) =>
-              ControlsViewModel(context.read<CommandRepository>())..start(),
-        ),
-        // Carrega ao abrir a aba Histórico (AppShell), não na abertura do app
-        ChangeNotifierProvider<HistoryViewModel>(
-          create: (context) =>
-              HistoryViewModel(context.read<ReadingRepository>()),
-        ),
-        ChangeNotifierProvider<ConfigViewModel>(
-          create: (context) => ConfigViewModel(context.read<ConfigRepository>())
-            ..load(),
+              SessionViewModel(context.read<AuthRepository>())..start(),
         ),
       ],
       child: child,
