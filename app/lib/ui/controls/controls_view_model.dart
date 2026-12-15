@@ -37,6 +37,8 @@ class ControlsViewModel extends ChangeNotifier {
       _run(() => _commandRepository.sendWindow(angle));
 
   Future<void> _run(Future<void> Function() action) async {
+    // Toque duplo enquanto envia não gera comando repetido na fila
+    if (isSending) return;
     isSending = true;
     lastError = null;
     notifyListeners();
