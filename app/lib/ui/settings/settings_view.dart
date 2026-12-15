@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,7 +8,12 @@ import '../../domain/models/config.dart';
 import '../../domain/models/greenhouse_command.dart';
 import '../../domain/models/growth_profile.dart';
 import '../controls/controls_view_model.dart';
+import '../core/format.dart';
+import '../core/widgets/card_row.dart';
+import '../core/widgets/dashed.dart';
 import '../core/widgets/ink_switch.dart';
+import '../core/widgets/notice_card.dart';
+import '../core/widgets/outline_button.dart';
 import '../core/widgets/page_header.dart';
 import '../core/widgets/paper_card.dart';
 import '../core/widgets/pill.dart';
@@ -14,8 +21,18 @@ import '../core/widgets/section_label.dart';
 import '../greenhouse/dashboard_view_model.dart';
 import 'config_view_model.dart';
 
+double _radians(double degrees) => degrees * math.pi / 180;
+
 class SettingsView extends StatelessWidget {
   const SettingsView({super.key});
+
+  // O enunciado pede que aplicar o perfil coloque a estufa no automático
+  static Future<void> _saveAndApply(
+    ConfigViewModel config,
+    ControlsViewModel controls,
+  ) async {
+    if (await config.save()) await controls.send(GreenhouseCommand.auto);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,74 +42,118 @@ class SettingsView extends StatelessWidget {
     final reading = dashboard.reading;
 
     final error = controls.lastError ?? config.lastError;
+    final isEco = reading?.ecoMode ?? false;
+    final isMaxVentilation = reading?.maxVentilation ?? false;
+    final isIrrigating = reading?.quickIrrigation ?? false;
 
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           const PageHeader(title: 'Ajustes', subtitle: 'Ficha da estufa'),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           if (error != null) ...[
-            _ErrorCard(message: error),
-            const SizedBox(height: 16),
+            NoticeCard(message: error, highlighted: true),
+            const SizedBox(height: 14),
           ],
+          const SectionLabel('Limites da automação'),
+          const SizedBox(height: 14),
+          _Limits(
+            config: config,
+            onSave: () => _saveAndApply(config, controls),
+          ),
+          const SizedBox(height: 20),
           const SectionLabel('Funções especiais'),
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
           PaperCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
-                _SpecialToggle(
-                  label: 'Ventilação máxima',
-                  subtitle: 'cooler + janela a 180°',
-                  value: reading?.maxVentilation ?? false,
-                  onChanged: (v) => controls.send(
-                    v
-                        ? GreenhouseCommand.ventMaxOn
-                        : GreenhouseCommand.ventMaxOff,
+                CardRow(
+                  name: 'Ventilação máxima',
+                  // O ESP recusa VENTMAX ON com ECO ligado
+                  subtitle: isEco && !isMaxVentilation
+                      ? 'bloqueado no ECO'
+                      : 'cooler + janela a 180°',
+                  dimmed: isEco && !isMaxVentilation,
+                  trailing: InkSwitch(
+                    value: isMaxVentilation,
+                    onChanged: isEco && !isMaxVentilation
+                        ? null
+                        : (on) => controls.send(
+                            on
+                                ? GreenhouseCommand.ventMaxOn
+                                : GreenhouseCommand.ventMaxOff,
+                          ),
                   ),
                 ),
-                const _Divider(),
-                _SpecialToggle(
-                  label: 'Modo econômico',
-                  subtitle: 'envia menos e suspende irrigação não crítica',
-                  value: reading?.ecoMode ?? false,
-                  onChanged: (v) => controls.send(
-                    v ? GreenhouseCommand.ecoOn : GreenhouseCommand.ecoOff,
+                CardRow(
+                  name: 'Modo econômico',
+                  subtitle: 'envia a cada 30 s e suspende irrigação não crítica',
+                  trailing: InkSwitch(
+                    value: isEco,
+                    onChanged: (on) => controls.send(
+                      on ? GreenhouseCommand.ecoOn : GreenhouseCommand.ecoOff,
+                    ),
                   ),
                 ),
-                const _Divider(),
-                _SpecialAction(
-                  label: 'Irrigação rápida',
-                  subtitle: 'pulso curto de 3 s',
-                  active: reading?.quickIrrigation ?? false,
-                  onTap: () => controls.send(GreenhouseCommand.irrigate),
+                CardRow(
+                  name: 'Irrigação rápida',
+                  subtitle: 'pulso de 3 s · respeita o descanso da bomba',
+                  showDivider: false,
+                  trailing: InkOutlineButton(
+                    label: isIrrigating ? 'IRRIGANDO' : 'IRRIGAR',
+                    onTap: isIrrigating
+                        ? null
+                        : () => controls.send(GreenhouseCommand.irrigate),
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 20),
-          const SectionLabel('Limites da automação'),
-          const SizedBox(height: 8),
-          _LimitsCard(
-            config: config,
-            onSave: () async {
-              await config.save();
-              controls.send(GreenhouseCommand.auto);
-            },
-          ),
-          const SizedBox(height: 20),
           const SectionLabel('Conexão'),
-          const SizedBox(height: 8),
-          _ConnectionCard(offline: dashboard.isOffline),
+          const SizedBox(height: 14),
+          PaperCard(
+            child: Column(
+              children: [
+                _InfoRow(
+                  label: 'Supabase',
+                  value: dashboard.error == null ? 'conectado' : 'sem conexão',
+                  valueColor: dashboard.error == null
+                      ? AppColors.green
+                      : AppColors.pink,
+                ),
+                const DottedDivider(),
+                _InfoRow(
+                  label: 'Estufa',
+                  value: switch ((reading, dashboard.isOffline)) {
+                    (null, _) => 'sem leituras',
+                    (_, true) => 'sem sinal',
+                    (_, false) => 'online',
+                  },
+                  valueColor: reading == null
+                      ? AppColors.textSecondary
+                      : dashboard.isOffline
+                      ? AppColors.pink
+                      : AppColors.green,
+                ),
+                const DottedDivider(),
+                _InfoRow(
+                  label: 'Leitura a cada',
+                  value: '${dashboard.sendInterval.inSeconds} s',
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _LimitsCard extends StatelessWidget {
-  const _LimitsCard({required this.config, required this.onSave});
+class _Limits extends StatelessWidget {
+  const _Limits({required this.config, required this.onSave});
 
   final ConfigViewModel config;
   final VoidCallback onSave;
@@ -100,113 +161,142 @@ class _LimitsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (config.isLoading) {
-      return const PaperCard(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return Text('carregando limites…', style: AppTextStyles.handwritten());
     }
 
-    if (config.error != null) {
-      return PaperCard(
-        padding: const EdgeInsets.all(16),
-        child: Text(
-          config.error!,
-          style: AppTextStyles.handwritten(fontSize: 17),
-        ),
-      );
-    }
-
-    return PaperCard(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      child: Column(
+    if (config.error case final error?) {
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final preset in GrowthProfile.values)
-                Pill(
-                  label: preset.label,
-                  selected: config.profile == preset.label,
-                  color: AppColors.green,
-                  onTap: () => config.selectProfile(preset),
-                ),
+          NoticeCard(message: error, highlighted: true),
+          const SizedBox(height: 14),
+          InkOutlineButton(label: 'TENTAR DE NOVO', onTap: config.load),
+        ],
+      );
+    }
+
+    final draft = Config(
+      soilMoistureMin: config.soilMoistureMin,
+      temperatureMax: config.temperatureMax,
+      profile: config.profile,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final preset in GrowthProfile.values)
               Pill(
-                label: 'Personalizado',
-                selected: config.profile == 'Personalizado',
-                color: AppColors.green,
-                onTap: () => config.markCustom(),
+                label: preset.label,
+                selected: config.profile == preset.label,
+                onTap: () => config.selectProfile(preset),
+              ),
+            Pill(
+              label: 'Personalizado',
+              selected: GrowthProfile.fromLabel(config.profile) == null,
+              onTap: config.markCustom,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        PaperCard(
+          child: Column(
+            children: [
+              _InfoRow(
+                label: 'Irrigar abaixo de',
+                value: '${draft.soilMoistureMin}%',
+              ),
+              const DottedDivider(),
+              _InfoRow(
+                label: 'Parar irrigação em',
+                value: '${draft.soilMoistureMax}%',
+              ),
+              const DottedDivider(),
+              _InfoRow(
+                label: 'Ventilar acima de',
+                value: '${formatDecimal(draft.temperatureMax)} °C',
+              ),
+              const DottedDivider(),
+              _InfoRow(
+                label: 'Parar ventilação em',
+                value: '${formatDecimal(draft.temperatureMin)} °C',
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          _LimitRow(label: 'Irrigar abaixo de', value: '${config.soilMoistureMin}%'),
-          _LimitRow(
-            label: 'Parar irrigação em',
-            value: '${config.soilMoistureMin + soilHysteresis}%',
+        ),
+        const SizedBox(height: 14),
+        PaperCard(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Column(
+            children: [
+              // Faixas iguais às do check da tabela config e do firmware
+              _LimitSlider(
+                label: 'Irrigar abaixo de',
+                display: '${draft.soilMoistureMin}%',
+                min: 10,
+                max: 70,
+                divisions: 60,
+                value: draft.soilMoistureMin.toDouble(),
+                onChanged: config.setSoilMoistureMin,
+              ),
+              _LimitSlider(
+                label: 'Ventilar acima de',
+                display: '${formatDecimal(draft.temperatureMax)} °C',
+                min: 15,
+                max: 40,
+                divisions: (25 / ConfigViewModel.temperatureStep).round(),
+                value: draft.temperatureMax,
+                onChanged: config.setTemperatureMax,
+              ),
+            ],
           ),
-          _LimitRow(
-            label: 'Ventilar acima de',
-            value: '${_formatTemp(config.temperatureMax)}°C',
+        ),
+        const SizedBox(height: 14),
+        Transform.rotate(
+          angle: _radians(-1),
+          child: Text(
+            config.hasChanges
+                ? 'não salvo. salvar grava os limites e coloca a estufa '
+                      'no automático.'
+                : 'em uso na estufa: ${config.saved.profile.toLowerCase()}.',
+            style: AppTextStyles.handwritten(fontSize: 19),
           ),
-          _LimitRow(
-            label: 'Parar ventilação em',
-            value: '${_formatTemp(config.temperatureMax - temperatureHysteresis)}°C',
-          ),
-          const SizedBox(height: 12),
-          _LimitSlider(
-            label: 'Irrigar abaixo de',
-            min: 10,
-            max: 70,
-            value: config.soilMoistureMin.toDouble(),
-            display: '${config.soilMoistureMin}%',
-            onChanged: config.setSoilMoistureMin,
-          ),
-          _LimitSlider(
-            label: 'Ventilar acima de',
-            min: 15,
-            max: 40,
-            value: config.temperatureMax,
-            display: '${_formatTemp(config.temperatureMax)}°C',
-            onChanged: config.setTemperatureMax,
-          ),
-          const SizedBox(height: 12),
-          _SaveButton(isSaving: config.isSaving, onTap: onSave),
-        ],
-      ),
+        ),
+        const SizedBox(height: 14),
+        _SaveButton(isSaving: config.isSaving, onTap: onSave),
+      ],
     );
   }
-
-  static String _formatTemp(double value) => value == value.roundToDouble()
-      ? value.round().toString()
-      : value.toStringAsFixed(1).replaceAll('.', ',');
 }
 
-class _LimitRow extends StatelessWidget {
-  const _LimitRow({required this.label, required this.value});
+// Linha "rótulo ........ valor" dos cartões de ficha
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.label,
+    required this.value,
+    this.valueColor = AppColors.ink,
+  });
 
   final String label;
   final String value;
+  final Color valueColor;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
         children: [
-          Expanded(
-            child: Text(
-              label,
-              style: AppTextStyles.handwritten(fontSize: 19),
-            ),
-          ),
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 15))),
           Text(
             value,
-            style: const TextStyle(
-              fontSize: 14,
+            style: TextStyle(
+              fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: AppColors.ink,
+              color: valueColor,
             ),
           ),
         ],
@@ -218,45 +308,35 @@ class _LimitRow extends StatelessWidget {
 class _LimitSlider extends StatelessWidget {
   const _LimitSlider({
     required this.label,
+    required this.display,
     required this.min,
     required this.max,
+    required this.divisions,
     required this.value,
-    required this.display,
     required this.onChanged,
   });
 
   final String label;
+  final String display;
   final double min;
   final double max;
+  final int divisions;
   final double value;
-  final String display;
   final ValueChanged<double> onChanged;
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
-                ),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
             ),
-            Text(
-              display,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.green,
-              ),
-            ),
+            Text(display, style: const TextStyle(fontSize: 15)),
           ],
         ),
         SliderTheme(
@@ -270,6 +350,8 @@ class _LimitSlider extends StatelessWidget {
             value: value.clamp(min, max),
             min: min,
             max: max,
+            divisions: divisions,
+            label: display,
             onChanged: onChanged,
           ),
         ),
@@ -288,12 +370,12 @@ class _SaveButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.ink,
-      borderRadius: BorderRadius.circular(99),
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: isSaving ? null : onTap,
-        borderRadius: BorderRadius.circular(99),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
+        child: SizedBox(
+          height: 48,
           child: Center(
             child: isSaving
                 ? const SizedBox(
@@ -307,236 +389,15 @@ class _SaveButton extends StatelessWidget {
                 : const Text(
                     'SALVAR',
                     style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
                       color: AppColors.card,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 2,
                     ),
                   ),
           ),
         ),
       ),
     );
-  }
-}
-
-class _ConnectionCard extends StatelessWidget {
-  const _ConnectionCard({required this.offline});
-
-  final bool offline;
-
-  @override
-  Widget build(BuildContext context) {
-    return PaperCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Column(
-        children: [
-          _ConnectionRow(
-            label: 'Supabase',
-            value: 'conectado',
-            valueColor: AppColors.green,
-          ),
-          const _Divider(),
-          _ConnectionRow(
-            label: 'Estufa',
-            value: offline ? 'sem sinal' : 'online',
-            valueColor: offline ? AppColors.pink : AppColors.green,
-          ),
-          const _Divider(),
-          _ConnectionRow(
-            label: 'Leitura',
-            value: 'a cada 10 s',
-            valueColor: AppColors.textSecondary,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ConnectionRow extends StatelessWidget {
-  const _ConnectionRow({
-    required this.label,
-    required this.value,
-    required this.valueColor,
-  });
-
-  final String label;
-  final String value;
-  final Color valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: AppTextStyles.handwritten(fontSize: 19),
-            ),
-          ),
-          Container(
-            width: 8,
-            height: 8,
-            margin: const EdgeInsets.only(right: 8),
-            decoration: BoxDecoration(color: valueColor, shape: BoxShape.circle),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: valueColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SpecialToggle extends StatelessWidget {
-  const _SpecialToggle({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    this.subtitle,
-  });
-
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          InkSwitch(value: value, onChanged: onChanged),
-        ],
-      ),
-    );
-  }
-}
-
-class _SpecialAction extends StatelessWidget {
-  const _SpecialAction({
-    required this.label,
-    required this.active,
-    required this.onTap,
-    this.subtitle,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          Pill(
-            label: active ? 'ativando' : 'IRRIGAR',
-            selected: active,
-            color: AppColors.green,
-            onTap: active ? null : onTap,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ErrorCard extends StatelessWidget {
-  const _ErrorCard({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.pink, width: 1.5),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.error_outline_rounded, color: AppColors.pink),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(message, style: AppTextStyles.handwritten(fontSize: 17)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Divider extends StatelessWidget {
-  const _Divider();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Divider(height: 1, thickness: 1.5, color: AppColors.border);
   }
 }
