@@ -1,13 +1,14 @@
 import 'package:estufa/data/repositories/command_repository.dart';
-import 'package:estufa/data/services/speech_service.dart';
+import 'package:estufa/data/repositories/reading_repository.dart';
+import 'package:estufa/data/repositories/speech_repository.dart';
 import 'package:estufa/domain/models/command_entry.dart';
 import 'package:estufa/domain/models/greenhouse_command.dart';
 import 'package:estufa/domain/models/reading.dart';
 import 'package:estufa/ui/voice/voice_command_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _FakeSpeechService implements SpeechService {
-  _FakeSpeechService({this.available = true});
+class _FakeSpeechRepository implements SpeechRepository {
+  _FakeSpeechRepository({this.available = true});
 
   final bool available;
   void Function(String words, bool isFinal)? onResult;
@@ -55,10 +56,23 @@ class _FakeCommandRepository implements CommandRepository {
       const Stream.empty();
 }
 
+class _FakeReadingRepository implements ReadingRepository {
+  _FakeReadingRepository(this.latest);
+
+  @override
+  final Reading? latest;
+
+  @override
+  Stream<Reading?> watchLatest() => Stream.value(latest);
+
+  @override
+  Future<List<Reading>> fetchSince(DateTime since) async => const [];
+}
+
 Reading _reading(String mode) => Reading.fromMap({'modo': mode});
 
 void main() {
-  late _FakeSpeechService speech;
+  late _FakeSpeechRepository speech;
   late _FakeCommandRepository commands;
 
   const grace = Duration(milliseconds: 50);
@@ -66,14 +80,14 @@ void main() {
   VoiceCommandViewModel build({Reading? reading}) => VoiceCommandViewModel(
     speech,
     commands,
-    currentReading: () => reading,
+    _FakeReadingRepository(reading),
     resultGrace: grace,
   );
 
   Future<void> waitGrace() => Future.delayed(grace * 2);
 
   setUp(() {
-    speech = _FakeSpeechService();
+    speech = _FakeSpeechRepository();
     commands = _FakeCommandRepository();
   });
 
@@ -117,7 +131,7 @@ void main() {
   });
 
   test('microfone negado mostra erro', () async {
-    speech = _FakeSpeechService(available: false);
+    speech = _FakeSpeechRepository(available: false);
     final voice = build();
     await voice.listen();
 

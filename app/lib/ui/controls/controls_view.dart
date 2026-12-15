@@ -15,7 +15,6 @@ import '../core/widgets/outline_button.dart';
 import '../core/widgets/page_header.dart';
 import '../core/widgets/paper_card.dart';
 import '../core/widgets/section_label.dart';
-import '../greenhouse/dashboard_view_model.dart';
 import '../voice/voice_command_view.dart';
 import 'controls_view_model.dart';
 import 'window_position.dart';
@@ -27,10 +26,9 @@ class ControlsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dashboard = context.watch<DashboardViewModel>();
     final controls = context.watch<ControlsViewModel>();
 
-    final reading = dashboard.reading;
+    final reading = controls.reading;
     // Firmware inicia em AUTO; sem leitura ainda, assume AUTO
     final isAuto = reading?.mode != GreenhouseMode.manual;
     final isEco = reading?.ecoMode ?? false;
@@ -63,7 +61,7 @@ class ControlsView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          if (dashboard.isOffline) ...[
+          if (controls.isOffline) ...[
             Transform.rotate(
               angle: _radians(-1.5),
               child: Text(

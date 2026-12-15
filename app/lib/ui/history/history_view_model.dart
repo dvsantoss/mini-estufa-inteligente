@@ -1,7 +1,11 @@
-import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
+import '../../data/repositories/config_repository.dart';
 import '../../data/repositories/reading_repository.dart';
+import '../../domain/models/config.dart';
+import '../../domain/models/failures.dart';
 import '../../domain/models/reading.dart';
 import 'chart_summary.dart';
 import 'history_metric.dart';
@@ -9,11 +13,16 @@ import 'history_range.dart';
 import 'reading_events.dart';
 
 class HistoryViewModel extends ChangeNotifier {
-  HistoryViewModel(this._repository, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  HistoryViewModel(
+    this._repository,
+    this._configRepository, {
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final ReadingRepository _repository;
+  final ConfigRepository _configRepository;
   final DateTime Function() _clock;
+  StreamSubscription<Config>? _configSubscription;
 
   // Ao reabrir a aba, só busca de novo se os dados tiverem mais que isso
   static const staleAfter = Duration(minutes: 1);
@@ -29,7 +38,18 @@ class HistoryViewModel extends ChangeNotifier {
   bool isLoading = false;
   String? error;
 
+  // Limites gravados no banco, para as faixas do gráfico
+  Config config = Config.fromMap(const {});
+
   bool get hasData => _loadedAt != null;
+
+  // Só assina a config; as leituras carregam ao abrir a aba
+  void start() {
+    _configSubscription ??= _configRepository.watchSaved().listen((value) {
+      config = value;
+      notifyListeners();
+    });
+  }
 
   Future<void> load() async {
     if (isLoading) return;
@@ -46,8 +66,11 @@ class HistoryViewModel extends ChangeNotifier {
       events = deriveEvents(_readings);
       _summarize();
       error = null;
-    } on PostgrestException catch (cause) {
-      error = 'Não foi possível carregar o histórico: ${cause.message}';
+    } on DataFailure catch (cause) {
+      error = switch (cause.detail) {
+        final detail? => 'Não foi possível carregar o histórico: $detail',
+        null => 'Não foi possível carregar o histórico.',
+      };
     } catch (_) {
       error = 'Não foi possível carregar o histórico.';
     } finally {
@@ -81,5 +104,11 @@ class HistoryViewModel extends ChangeNotifier {
     final loadedAt = _loadedAt;
     if (loadedAt == null) return;
     summary = ChartSummary.from(_readings, metric, range, loadedAt);
+  }
+
+  @override
+  void dispose() {
+    _configSubscription?.cancel();
+    super.dispose();
   }
 }

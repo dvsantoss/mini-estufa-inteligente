@@ -5,12 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config/app_theme.dart';
-import '../../data/repositories/command_repository.dart';
-import '../../data/services/speech_service.dart';
+import '../../core/di/voice_dependencies.dart';
 import '../../domain/models/voice_action.dart';
 import '../core/widgets/dashed.dart';
 import '../core/widgets/dotted_paper.dart';
-import '../greenhouse/dashboard_view_model.dart';
 import 'voice_command_view_model.dart';
 import 'voice_tips.dart';
 
@@ -20,14 +18,7 @@ class VoiceCommandView extends StatelessWidget {
   // Tela cheia por cima das abas, já ouvindo ao abrir
   static Route<void> route() => MaterialPageRoute(
     fullscreenDialog: true,
-    builder: (context) => ChangeNotifierProvider(
-      create: (context) => VoiceCommandViewModel(
-        context.read<SpeechService>(),
-        context.read<CommandRepository>(),
-        currentReading: () => context.read<DashboardViewModel>().reading,
-      )..listen(),
-      child: const VoiceCommandView(),
-    ),
+    builder: (_) => const VoiceDependencies(child: VoiceCommandView()),
   );
 
   @override

@@ -8,7 +8,6 @@ import '../core/widgets/page_header.dart';
 import '../core/widgets/paper_card.dart';
 import '../core/widgets/pill.dart';
 import '../core/widgets/section_label.dart';
-import '../settings/config_view_model.dart';
 import 'chart_summary.dart';
 import 'history_metric.dart';
 import 'history_range.dart';
@@ -24,7 +23,7 @@ class HistoryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final history = context.watch<HistoryViewModel>();
-    final config = context.watch<ConfigViewModel>().saved;
+    final config = history.config;
     final summary = history.summary;
     final error = history.error;
 

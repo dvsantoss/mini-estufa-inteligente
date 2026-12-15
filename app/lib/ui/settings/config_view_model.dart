@@ -1,13 +1,24 @@
 import 'package:flutter/foundation.dart';
 
+import '../../data/repositories/command_repository.dart';
 import '../../data/repositories/config_repository.dart';
+import '../../data/repositories/reading_repository.dart';
 import '../../domain/models/config.dart';
+import '../../domain/models/greenhouse_command.dart';
 import '../../domain/models/growth_profile.dart';
+import '../core/latest_reading_state.dart';
 
-class ConfigViewModel extends ChangeNotifier {
-  ConfigViewModel(this._configRepository);
+/// Tela Ajustes: limites da automação, atalhos de comando e estado da estufa.
+class ConfigViewModel extends ChangeNotifier with LatestReadingState {
+  ConfigViewModel(
+    this._configRepository,
+    this._commandRepository,
+    this._readingRepository,
+  );
 
   final ConfigRepository _configRepository;
+  final CommandRepository _commandRepository;
+  final ReadingRepository _readingRepository;
 
   // Passo do slider de temperatura (meio grau)
   static const temperatureStep = 0.5;
@@ -16,7 +27,7 @@ class ConfigViewModel extends ChangeNotifier {
   double temperatureMax = 28;
   String profile = 'Personalizado';
 
-  // Última config gravada no banco; o dashboard usa esta, não o rascunho da tela
+  // Última config gravada no banco, para comparar com o rascunho da tela
   Config saved = Config.fromMap(const {});
 
   bool get hasChanges =>
@@ -26,8 +37,14 @@ class ConfigViewModel extends ChangeNotifier {
 
   bool isLoading = true;
   bool isSaving = false;
+  bool isSending = false;
   String? error;
   String? lastError;
+
+  void start() {
+    watchReadings(_readingRepository);
+    load();
+  }
 
   Future<void> load() async {
     isLoading = true;
@@ -85,8 +102,9 @@ class ConfigViewModel extends ChangeNotifier {
     return 'Personalizado';
   }
 
-  // Devolve se gravou, para a tela só mandar AUTO depois de salvar
-  Future<bool> save() async {
+  // O enunciado pede que aplicar o perfil coloque a estufa no automático
+  Future<void> save() async {
+    if (isSaving) return;
     isSaving = true;
     lastError = null;
     notifyListeners();
@@ -100,12 +118,38 @@ class ConfigViewModel extends ChangeNotifier {
     try {
       await _configRepository.save(draft);
       saved = draft;
-      return true;
     } catch (_) {
       lastError = 'Não foi possível salvar os limites.';
-      return false;
+      isSaving = false;
+      notifyListeners();
+      return;
+    }
+
+    try {
+      await _commandRepository.send(GreenhouseCommand.auto);
+    } catch (_) {
+      lastError =
+          'Limites salvos, mas não foi possível ligar o modo AUTO. '
+          'Verifique a conexão.';
     } finally {
       isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> send(GreenhouseCommand command) async {
+    // Toque duplo enquanto envia não gera comando repetido na fila
+    if (isSending) return;
+    isSending = true;
+    lastError = null;
+    notifyListeners();
+
+    try {
+      await _commandRepository.send(command);
+    } catch (_) {
+      lastError = 'Não foi possível enviar o comando. Verifique a conexão.';
+    } finally {
+      isSending = false;
       notifyListeners();
     }
   }

@@ -8,7 +8,6 @@ import '../../domain/models/config.dart';
 import '../../domain/models/greenhouse_command.dart';
 import '../../domain/models/growth_profile.dart';
 import '../auth/session_view_model.dart';
-import '../controls/controls_view_model.dart';
 import '../core/format.dart';
 import '../core/widgets/card_row.dart';
 import '../core/widgets/dashed.dart';
@@ -19,7 +18,6 @@ import '../core/widgets/page_header.dart';
 import '../core/widgets/paper_card.dart';
 import '../core/widgets/pill.dart';
 import '../core/widgets/section_label.dart';
-import '../greenhouse/dashboard_view_model.dart';
 import 'config_view_model.dart';
 
 double _radians(double degrees) => degrees * math.pi / 180;
@@ -27,23 +25,13 @@ double _radians(double degrees) => degrees * math.pi / 180;
 class SettingsView extends StatelessWidget {
   const SettingsView({super.key});
 
-  // O enunciado pede que aplicar o perfil coloque a estufa no automático
-  static Future<void> _saveAndApply(
-    ConfigViewModel config,
-    ControlsViewModel controls,
-  ) async {
-    if (await config.save()) await controls.send(GreenhouseCommand.auto);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final dashboard = context.watch<DashboardViewModel>();
-    final controls = context.watch<ControlsViewModel>();
     final config = context.watch<ConfigViewModel>();
     final session = context.watch<SessionViewModel>();
-    final reading = dashboard.reading;
+    final reading = config.reading;
 
-    final error = controls.lastError ?? config.lastError ?? session.lastError;
+    final error = config.lastError ?? session.lastError;
     final isEco = reading?.ecoMode ?? false;
     final isMaxVentilation = reading?.maxVentilation ?? false;
     final isIrrigating = reading?.quickIrrigation ?? false;
@@ -60,10 +48,7 @@ class SettingsView extends StatelessWidget {
           ],
           const SectionLabel('Limites da automação'),
           const SizedBox(height: 14),
-          _Limits(
-            config: config,
-            onSave: () => _saveAndApply(config, controls),
-          ),
+          _Limits(config: config, onSave: config.save),
           const SizedBox(height: 20),
           const SectionLabel('Funções especiais'),
           const SizedBox(height: 14),
@@ -82,7 +67,7 @@ class SettingsView extends StatelessWidget {
                     value: isMaxVentilation,
                     onChanged: isEco && !isMaxVentilation
                         ? null
-                        : (on) => controls.send(
+                        : (on) => config.send(
                             on
                                 ? GreenhouseCommand.ventMaxOn
                                 : GreenhouseCommand.ventMaxOff,
@@ -95,7 +80,7 @@ class SettingsView extends StatelessWidget {
                       'envia a cada 30 s e suspende irrigação não crítica',
                   trailing: InkSwitch(
                     value: isEco,
-                    onChanged: (on) => controls.send(
+                    onChanged: (on) => config.send(
                       on ? GreenhouseCommand.ecoOn : GreenhouseCommand.ecoOff,
                     ),
                   ),
@@ -108,7 +93,7 @@ class SettingsView extends StatelessWidget {
                     label: isIrrigating ? 'IRRIGANDO' : 'IRRIGAR',
                     onTap: isIrrigating
                         ? null
-                        : () => controls.send(GreenhouseCommand.irrigate),
+                        : () => config.send(GreenhouseCommand.irrigate),
                   ),
                 ),
               ],
@@ -122,29 +107,31 @@ class SettingsView extends StatelessWidget {
               children: [
                 _InfoRow(
                   label: 'Supabase',
-                  value: dashboard.error == null ? 'conectado' : 'sem conexão',
-                  valueColor: dashboard.error == null
+                  value: config.readingError == null
+                      ? 'conectado'
+                      : 'sem conexão',
+                  valueColor: config.readingError == null
                       ? AppColors.green
                       : AppColors.pink,
                 ),
                 const DottedDivider(),
                 _InfoRow(
                   label: 'Estufa',
-                  value: switch ((reading, dashboard.isOffline)) {
+                  value: switch ((reading, config.isOffline)) {
                     (null, _) => 'sem leituras',
                     (_, true) => 'sem sinal',
                     (_, false) => 'online',
                   },
                   valueColor: reading == null
                       ? AppColors.textSecondary
-                      : dashboard.isOffline
+                      : config.isOffline
                       ? AppColors.pink
                       : AppColors.green,
                 ),
                 const DottedDivider(),
                 _InfoRow(
                   label: 'Leitura a cada',
-                  value: '${dashboard.sendInterval.inSeconds} s',
+                  value: '${config.sendInterval.inSeconds} s',
                 ),
               ],
             ),

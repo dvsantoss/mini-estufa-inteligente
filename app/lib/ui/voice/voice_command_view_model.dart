@@ -3,24 +3,24 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../data/repositories/command_repository.dart';
-import '../../data/services/speech_service.dart';
-import '../../domain/models/reading.dart';
+import '../../data/repositories/reading_repository.dart';
+import '../../data/repositories/speech_repository.dart';
 import '../../domain/models/voice_action.dart';
 import '../../domain/parsers/voice_command_parser.dart';
 
 class VoiceCommandViewModel extends ChangeNotifier {
   VoiceCommandViewModel(
-    this._speechService,
-    this._commandRepository, {
-    required this._currentReading,
+    this._speechRepository,
+    this._commandRepository,
+    this._readingRepository, {
     this._parser = const VoiceCommandParser(),
     // Quanto esperar o resultado final depois que o microfone fecha
     this._resultGrace = const Duration(milliseconds: 2500),
   });
 
-  final SpeechService _speechService;
+  final SpeechRepository _speechRepository;
   final CommandRepository _commandRepository;
-  final Reading? Function() _currentReading;
+  final ReadingRepository _readingRepository;
   final VoiceCommandParser _parser;
   final Duration _resultGrace;
 
@@ -55,7 +55,7 @@ class VoiceCommandViewModel extends ChangeNotifier {
     isListening = true;
     _notify();
 
-    final available = await _speechService.initialize();
+    final available = await _speechRepository.initialize();
     if (_disposed) return;
     if (!available) {
       isListening = false;
@@ -66,7 +66,7 @@ class VoiceCommandViewModel extends ChangeNotifier {
       return;
     }
 
-    await _speechService.listen(
+    await _speechRepository.listen(
       onResult: _onResult,
       onError: _onError,
       onStopped: _onStopped,
@@ -75,7 +75,7 @@ class VoiceCommandViewModel extends ChangeNotifier {
 
   Future<void> stop() async {
     _onStopped();
-    await _speechService.stop();
+    await _speechRepository.stop();
   }
 
   void _onResult(String words, bool isFinal) {
@@ -124,7 +124,7 @@ class VoiceCommandViewModel extends ChangeNotifier {
     final action = _parser.parse(phrase);
     if (action == null) return;
 
-    final reading = _currentReading();
+    final reading = _readingRepository.latest;
     final newPlan = VoicePlan.build(
       action,
       mode: reading?.mode,
@@ -163,7 +163,7 @@ class VoiceCommandViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _graceTimer?.cancel();
-    _speechService.cancel();
+    _speechRepository.cancel();
     super.dispose();
   }
 }

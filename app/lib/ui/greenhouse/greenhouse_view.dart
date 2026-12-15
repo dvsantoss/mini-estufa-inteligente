@@ -9,7 +9,6 @@ import '../../domain/models/greenhouse_mode.dart';
 import '../../domain/models/reading.dart';
 import '../core/widgets/dotted_paper.dart';
 import '../core/widgets/notice_card.dart';
-import '../settings/config_view_model.dart';
 import 'dashboard_view_model.dart';
 import 'illustrations.dart';
 import 'reading_age.dart';
@@ -30,17 +29,17 @@ class _GreenhouseViewState extends State<GreenhouseView> {
   @override
   Widget build(BuildContext context) {
     final dashboard = context.watch<DashboardViewModel>();
-    final config = context.watch<ConfigViewModel>().saved;
+    final config = dashboard.config;
     final reading = dashboard.reading;
     final offline = dashboard.isOffline;
-    final error = dashboard.error;
+    final error = dashboard.readingError;
 
     return SafeArea(
       bottom: false,
       child: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(child: _Header(offline: offline)),
-          if (dashboard.isLoading)
+          if (dashboard.isReadingLoading)
             const _MessageSliver('carregando leituras…')
           else if (error != null)
             _MessageSliver(error)
